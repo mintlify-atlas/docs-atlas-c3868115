@@ -1,0 +1,111 @@
+---
+title: "Shell hook"
+description: "Automatically start daemons when you enter a project directory and stop them when you leave."
+keywords: ["shell hook", "auto start", "auto stop", "cd", "bash", "zsh", "fish"]
+---
+
+The shell hook watches your current directory and starts or stops daemons automatically as you navigate between projects. Once installed, running `cd ~/projects/myapp` is enough to bring your entire dev stack up.
+
+## Install the hook
+
+Add the shell hook to your shell's config file, then restart your shell.
+
+<Tabs>
+  <Tab title="Bash">
+    ```bash
+    echo 'eval "$(pitchfork activate bash)"' >> ~/.bashrc
+    ```
+  </Tab>
+  <Tab title="Zsh">
+    ```bash
+    echo 'eval "$(pitchfork activate zsh)"' >> ~/.zshrc
+    ```
+  </Tab>
+  <Tab title="Fish">
+    ```bash
+    echo 'pitchfork activate fish | source' >> ~/.config/fish/config.fish
+    ```
+  </Tab>
+</Tabs>
+
+After adding the line, either restart your shell or source the config file:
+
+```bash
+source ~/.bashrc   # or ~/.zshrc, or restart your terminal
+```
+
+## Configure daemons
+
+Add the `auto` option to any daemon in `pitchfork.toml` to enable auto start/stop for that daemon.
+
+```toml
+[daemons.api]
+run = "npm run server:api"
+auto = ["start", "stop"]  # auto-start on enter, auto-stop on leave
+
+[daemons.database]
+run = "postgres -D /var/lib/pgsql/data"
+auto = ["start"]          # auto-start only, stays running when you leave
+
+[daemons.worker]
+run = "npm run worker"
+auto = ["stop"]           # manual start, auto-stops when you leave
+```
+
+### Auto options
+
+| Value | Behavior |
+|-------|----------|
+| `["start"]` | Daemon starts when you enter the project directory |
+| `["stop"]` | Daemon stops when you leave the project directory |
+| `["start", "stop"]` | Both auto-start and auto-stop |
+
+## How it works
+
+<Steps>
+  <Step title="You cd into a project">
+    The hook detects the directory change and finds a `pitchfork.toml` in the current or any parent directory. Any daemon with `auto = ["start", ...]` is started.
+  </Step>
+  <Step title="Pitchfork starts daemons">
+    Daemons start in the background. If you have ready checks configured, pitchfork waits until they pass before returning control to your prompt.
+  </Step>
+  <Step title="You cd away">
+    Daemons with `auto = [..., "stop"]` are marked for stopping. Pitchfork waits a few seconds before actually stopping them, in case you navigate back quickly.
+  </Step>
+  <Step title="Daemons stop">
+    If no terminal sessions remain inside the project directory, the daemons stop. Sessions in subdirectories of the project also count as "inside".
+  </Step>
+</Steps>
+
+<Tip>
+  You can still start daemons manually with `pitchfork start`. If they're configured with `auto = ["stop"]`, they'll auto-stop when you leave regardless of how they were started.
+</Tip>
+
+## Example workflow
+
+```bash
+# Enter your project
+cd ~/projects/myapp
+# → api and worker start automatically
+
+# Do your work...
+
+# Leave the project
+cd ~
+# → after a short delay, api and worker stop
+#   (only if no other terminals are still in ~/projects/myapp)
+
+# Come back
+cd ~/projects/myapp
+# → api and worker start again
+```
+
+## Autostop delay
+
+Pitchfork waits before stopping daemons to handle cases where you briefly leave the directory (for example, running `cd /tmp && ls && cd -`). The delay is configurable in your settings:
+
+```toml
+# ~/.config/pitchfork/config.toml
+[general]
+autostop_delay = 10  # seconds to wait before stopping (default: 3)
+```

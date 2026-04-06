@@ -1,0 +1,121 @@
+---
+title: "pitchfork start"
+description: "Start one or more daemons defined in pitchfork.toml, waiting for each to be ready before returning."
+---
+
+## Synopsis
+
+```bash
+pitchfork start [flags] [daemons...]
+pitchfork s [flags] [daemons...]
+```
+
+**Alias**: `s`
+
+## Description
+
+Starts daemons defined in `pitchfork.toml` with a `[daemons.<name>]` section. The command blocks until each daemon is ready before returning.
+
+Pitchfork auto-starts the supervisor process if it isn't already running. When starting multiple daemons with dependencies, pitchfork resolves the dependency graph and starts them in the correct order.
+
+You must provide at least one daemon ID or one of `--all`, `--local`, or `--global`.
+
+## Arguments
+
+<ParamField path="daemons" type="string[]">
+  One or more daemon IDs defined in `pitchfork.toml` to start. Conflicts with `--all`, `--local`, and `--global`.
+</ParamField>
+
+## Flags
+
+<ParamField path="--local" type="flag">
+  Start all daemons defined in the local `pitchfork.toml` file found in or above the current directory. Short form: `-l`. Alias: `--all-local`.
+</ParamField>
+
+<ParamField path="--global" type="flag">
+  Start all daemons defined in the global config files (`~/.config/pitchfork/config.toml` and `/etc/pitchfork/config.toml`). Short form: `-g`. Alias: `--all-global`.
+</ParamField>
+
+<ParamField path="--all" type="flag">
+  Start all daemons from both local and global configuration. Short form: `-a`.
+</ParamField>
+
+<ParamField path="--force" type="flag">
+  Stop the daemon first if it is already running, then start it. Short form: `-f`.
+</ParamField>
+
+<ParamField path="--delay" type="number">
+  Number of seconds to wait before considering the daemon ready. Defaults to 3 seconds. Overrides the `ready_delay` value from config for this invocation.
+</ParamField>
+
+<ParamField path="--output" type="string">
+  Wait until the daemon's stdout/stderr matches this regex pattern before declaring it ready. Overrides `ready_output` from config.
+</ParamField>
+
+<ParamField path="--http" type="string">
+  Wait until the given HTTP URL responds with a 2xx status code before declaring the daemon ready. Overrides `ready_http` from config.
+</ParamField>
+
+<ParamField path="--port" type="number">
+  Wait until a TCP port is accepting connections before declaring the daemon ready. Overrides `ready_port` from config.
+</ParamField>
+
+<ParamField path="--cmd" type="string">
+  Run a shell command repeatedly until it exits with code 0, then declare the daemon ready. Overrides `ready_cmd` from config.
+</ParamField>
+
+<ParamField path="--expected-port" type="number[]">
+  Ports the daemon is expected to bind to. Can be specified multiple times. When combined with `--auto-bump-port`, pitchfork finds an available port if the expected one is already in use.
+</ParamField>
+
+<ParamField path="--auto-bump-port" type="flag">
+  If the expected port is already in use, automatically find the next available port and pass it to the daemon.
+</ParamField>
+
+<ParamField path="--quiet" type="flag">
+  Suppress the startup log output that is printed after the daemon becomes ready. Short form: `-q`.
+</ParamField>
+
+## Examples
+
+```bash
+# Start a single daemon
+pitchfork start api
+
+# Start multiple daemons
+pitchfork start api worker
+
+# Start all local daemons defined in pitchfork.toml
+pitchfork start --local
+
+# Start all global daemons
+pitchfork start --global
+
+# Start all daemons (local and global)
+pitchfork start --all
+
+# Restart a daemon if it is already running
+pitchfork start api --force
+
+# Wait 5 seconds before marking the daemon ready
+pitchfork start api --delay 5
+
+# Wait for a specific log message before returning
+pitchfork start api --output 'Listening on'
+
+# Wait for an HTTP health check to pass
+pitchfork start api --http http://localhost:8080/health
+
+# Wait for a TCP port to open
+pitchfork start api --port 8080
+```
+
+## Notes
+
+<Note>
+  Ready check flags (`--delay`, `--output`, `--http`, `--port`, `--cmd`) override the equivalent `ready_*` fields from `pitchfork.toml` for that invocation only. They do not modify the config file.
+</Note>
+
+<Tip>
+  Use `pitchfork start --force` or `pitchfork restart` to restart a running daemon. Both are equivalent.
+</Tip>

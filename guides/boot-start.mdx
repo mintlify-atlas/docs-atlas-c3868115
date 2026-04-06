@@ -1,0 +1,129 @@
+---
+title: "Start on boot"
+description: "Configure pitchfork to start automatically when your system boots using launchd on macOS or systemd on Linux."
+---
+
+Configure pitchfork to start automatically when you log in, and mark individual daemons to launch alongside it.
+
+## Enable boot start
+
+<Steps>
+  <Step title="Register pitchfork with your system">
+    ```bash
+    pitchfork boot enable
+    ```
+
+    On macOS, this creates a LaunchAgent. On Linux, this creates a systemd user service.
+    Pitchfork will start automatically at your next login.
+  </Step>
+
+  <Step title="Add boot daemons to your global config">
+    Open `~/.config/pitchfork/config.toml` and add the daemons you want to start at boot.
+    Set `boot_start = true` on each one:
+
+    ```toml
+    [daemons.postgres]
+    run = "postgres -D /usr/local/var/postgres"
+    boot_start = true
+    ready_output = "ready to accept connections"
+    retry = true
+
+    [daemons.redis]
+    run = "redis-server"
+    boot_start = true
+    ready_port = 6379
+    ```
+
+    <Note>
+      Boot daemons should live in `~/.config/pitchfork/config.toml`, not in a project-level
+      `pitchfork.toml`. The supervisor runs from your home directory at login, so project
+      configs in subdirectories won't be loaded.
+    </Note>
+  </Step>
+
+  <Step title="Verify the setup">
+    Check that boot start is registered and that your daemons are listed:
+
+    ```bash
+    pitchfork boot status
+    pitchfork list
+    ```
+  </Step>
+</Steps>
+
+## Disable boot start
+
+```bash
+pitchfork boot disable
+```
+
+This removes the platform-specific registration. Pitchfork and its daemons will no longer start at login.
+
+## How it works by platform
+
+<CodeGroup>
+
+```text macOS (launchd)
+pitchfork boot enable  →  creates ~/Library/LaunchAgents/dev.jdx.pitchfork.plist
+System login           →  launchd reads the plist and starts pitchfork
+pitchfork supervisor   →  starts all daemons with boot_start = true
+```
+
+```text Linux (systemd)
+pitchfork boot enable  →  creates ~/.config/systemd/user/pitchfork.service
+                           and runs: systemctl --user enable --now pitchfork
+System login           →  systemd user session starts pitchfork.service
+pitchfork supervisor   →  starts all daemons with boot_start = true
+```
+
+</CodeGroup>
+
+The boot sequence is:
+
+1. System login triggers the platform init system.
+2. The init system launches the pitchfork supervisor.
+3. The supervisor reads your config and starts all daemons where `boot_start = true`.
+4. Daemons run in the background until you stop them or reboot.
+
+## The `boot_start` option
+
+Add `boot_start = true` to any daemon in your global config to include it in the boot sequence.
+Omitting the option or setting it to `false` means the daemon will not start at boot.
+
+```toml
+[daemons.postgres]
+run = "postgres -D /usr/local/var/postgres"
+boot_start = true   # starts at boot
+
+[daemons.dev-server]
+run = "npm run dev"
+boot_start = false  # manual start only
+```
+
+## mise integration for boot daemons
+
+When pitchfork starts at login, your shell profile (`.zshrc`, `.bashrc`, etc.) has not been
+sourced, so tools installed via mise or Homebrew may not be on `PATH`.
+
+Enable mise integration to make sure your daemons can find their tools:
+
+```toml
+# ~/.config/pitchfork/config.toml
+[settings.general]
+mise = true
+
+[daemons.api]
+run = "node server.js"
+boot_start = true
+```
+
+Or enable it per daemon:
+
+```toml
+[daemons.api]
+run = "node server.js"
+boot_start = true
+mise = true
+```
+
+See the [mise integration guide](/guides/mise-integration) for details.

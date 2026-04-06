@@ -1,0 +1,179 @@
+---
+title: "Your first project"
+description: "Set up a pitchfork.toml with multiple daemons for a realistic development environment."
+---
+
+This guide walks through configuring Pitchfork for a project with multiple services — a pattern you'll use for most real-world setups.
+
+<Steps>
+  <Step title="Create a pitchfork.toml">
+    In your project root, create `pitchfork.toml` and define your daemons:
+
+    ```toml pitchfork.toml
+    [daemons.postgres]
+    run = "docker run --rm -p 5432:5432 -e POSTGRES_PASSWORD=dev postgres:16"
+    auto = ["start", "stop"]
+    ready_delay = 5
+
+    [daemons.redis]
+    run = "redis-server --port 6379"
+    auto = ["start", "stop"]
+    ready_delay = 2
+
+    [daemons.api]
+    run = "npm run dev:api"
+    auto = ["start", "stop"]
+    ready_output = "listening on"
+    depends = ["postgres", "redis"]
+    ```
+
+    This defines three daemons. The `api` daemon declares `depends` on `postgres` and `redis`, so Pitchfork starts those first and waits for them to be ready before starting the API.
+
+    <Tip>
+      The `auto = ["start", "stop"]` field enables the shell hook — daemons with this setting will start automatically when you enter the project directory and stop when you leave. See the [shell hook guide](/guides/shell-hook) for setup instructions.
+    </Tip>
+  </Step>
+  <Step title="Start all daemons">
+    From your project root, start everything at once:
+
+    ```bash
+    pitchfork start --all
+    ```
+
+    Or start a specific subset:
+
+    ```bash
+    pitchfork start postgres redis
+    ```
+
+    Pitchfork respects dependency ordering — it starts `postgres` and `redis` in parallel, waits for both to be ready, then starts `api`.
+  </Step>
+  <Step title="Check status">
+    List all daemons and their current state:
+
+    ```bash
+    pitchfork list
+    ```
+
+    Output:
+
+    ```
+    NAME      PID    STATUS
+    api       12347  running
+    postgres  12345  running
+    redis     12346  running
+    ```
+
+    Get detailed status for a single daemon:
+
+    ```bash
+    pitchfork status api
+    ```
+  </Step>
+  <Step title="View logs">
+    Tail logs for a specific daemon:
+
+    ```bash
+    pitchfork logs api
+    ```
+
+    Follow logs in real-time:
+
+    ```bash
+    pitchfork logs api --tail
+    ```
+
+    View logs from multiple daemons at once:
+
+    ```bash
+    pitchfork logs api postgres
+    ```
+  </Step>
+  <Step title="Enable the shell hook">
+    With `auto = ["start", "stop"]` set in your config, daemons can start and stop automatically as you change directories. To enable this, add the activation line to your shell config:
+
+    ```bash
+    # bash
+    echo 'eval "$(pitchfork activate bash)"' >> ~/.bashrc
+
+    # zsh
+    echo 'eval "$(pitchfork activate zsh)"' >> ~/.zshrc
+
+    # fish
+    echo 'pitchfork activate fish | source' >> ~/.config/fish/config.fish
+    ```
+
+    Reload your shell, then `cd` out of and back into the project directory — your daemons will start automatically.
+  </Step>
+</Steps>
+
+## Restart on changes
+
+If a daemon is already running, `pitchfork start` does nothing by default. Use `--force` to restart it:
+
+```bash
+pitchfork start api --force
+```
+
+## Stop daemons
+
+Stop a specific daemon:
+
+```bash
+pitchfork stop api
+```
+
+Stop all daemons defined in the current project's config:
+
+```bash
+pitchfork stop api postgres redis
+```
+
+## Add ready checks
+
+Make Pitchfork wait until a daemon is truly ready before starting dependents. Three options are available:
+
+```toml pitchfork.toml
+[daemons.api]
+run = "npm run dev:api"
+ready_http = "http://localhost:3000/health"  # wait for HTTP 200
+
+[daemons.redis]
+run = "redis-server"
+ready_output = "Ready to accept connections"  # wait for log output
+
+[daemons.postgres]
+run = "docker run --rm -p 5432:5432 -e POSTGRES_PASSWORD=dev postgres:16"
+ready_delay = 5  # wait a fixed number of seconds
+```
+
+See the [ready checks guide](/guides/ready-checks) for all options.
+
+## Enable auto-restart
+
+Have Pitchfork restart a daemon automatically if it crashes:
+
+```toml pitchfork.toml
+[daemons.api]
+run = "npm run dev:api"
+retry = 3
+```
+
+The `retry` field sets the maximum number of restart attempts. See the [auto-restart guide](/guides/auto-restart) for details.
+
+## What's next
+
+<CardGroup cols={2}>
+  <Card title="Shell hook" icon="hook" href="/guides/shell-hook">
+    Auto-start and auto-stop daemons when changing directories.
+  </Card>
+  <Card title="Ready checks" icon="heart-pulse" href="/guides/ready-checks">
+    Configure exactly when Pitchfork considers a daemon ready.
+  </Card>
+  <Card title="Auto-restart" icon="rotate" href="/guides/auto-restart">
+    Recover automatically from crashes with retry policies.
+  </Card>
+  <Card title="Configuration reference" icon="sliders" href="/reference/configuration">
+    Complete reference for all `pitchfork.toml` options.
+  </Card>
+</CardGroup>

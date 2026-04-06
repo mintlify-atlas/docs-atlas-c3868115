@@ -1,0 +1,147 @@
+---
+title: "Cron scheduling"
+description: "Run daemons on a schedule using cron expressions."
+keywords: ["cron", "scheduling", "cron expression", "retrigger", "background jobs", "periodic tasks"]
+---
+
+The `cron` option lets you run a daemon on a recurring schedule. This is useful for backups, data sync, health checks, and any other periodic task you'd otherwise manage with system cron or a separate scheduler.
+
+## Basic configuration
+
+```toml
+[daemons.backup]
+run = "./scripts/backup.sh"
+cron = { schedule = "0 0 2 * * *", retrigger = "finish" }  # run at 2 AM daily
+```
+
+Start it like any other daemon:
+
+```bash
+pitchfork start backup
+pitchfork start --all
+```
+
+Once started, the supervisor triggers the daemon according to its schedule. You can monitor it with:
+
+```bash
+pitchfork list
+pitchfork logs backup
+```
+
+## Cron expression format
+
+Pitchfork uses a 6-field cron format, adding a **seconds** field at the start:
+
+```
+┌──────────── second (0-59)
+│ ┌────────── minute (0-59)
+│ │ ┌──────── hour (0-23)
+│ │ │ ┌────── day of month (1-31)
+│ │ │ │ ┌──── month (1-12)
+│ │ │ │ │ ┌── day of week (0-6, Sunday = 0)
+│ │ │ │ │ │
+* * * * * *
+```
+
+**Common examples:**
+
+| Expression | Meaning |
+|-----------|---------|
+| `0 0 * * * *` | Every hour (on the hour) |
+| `0 */5 * * * *` | Every 5 minutes |
+| `0 0 2 * * *` | Daily at 2:00 AM |
+| `0 0 0 * * 0` | Weekly on Sunday at midnight |
+| `0 30 9 * * 1-5` | Weekdays at 9:30 AM |
+
+## Retrigger modes
+
+The `retrigger` field controls what happens when the schedule fires while a previous run is still active.
+
+### `finish` (default)
+
+Only start a new run if the previous one has finished.
+
+```toml
+[daemons.backup]
+run = "./backup.sh"
+cron = { schedule = "0 0 2 * * *", retrigger = "finish" }
+```
+
+**Use for:** Long-running tasks like database backups where overlapping runs would corrupt output or exhaust resources.
+
+### `always`
+
+Always start a new run, stopping the previous run if it is still active.
+
+```toml
+[daemons.health-check]
+run = "curl -f http://localhost:8080/health"
+cron = { schedule = "0 */5 * * * *", retrigger = "always" }
+```
+
+**Use for:** Short health checks or monitoring tasks where you always want the freshest result.
+
+### `success`
+
+Only start a new run if the previous run succeeded (exited with code 0).
+
+```toml
+[daemons.process-data]
+run = "./process.sh"
+cron = { schedule = "0 0 * * * *", retrigger = "success" }
+```
+
+**Use for:** Chained pipelines where a new run should only start if the previous one produced valid output.
+
+### `fail`
+
+Only start a new run if the previous run failed (non-zero exit code).
+
+```toml
+[daemons.retry-task]
+run = "./flaky-task.sh"
+cron = { schedule = "0 */10 * * * *", retrigger = "fail" }
+```
+
+**Use for:** Built-in retry logic — keep re-running every 10 minutes until the task succeeds.
+
+## Examples
+
+**Hourly database sync:**
+
+```toml
+[daemons.db-sync]
+run = "./scripts/sync-db.sh"
+cron = { schedule = "0 0 * * * *", retrigger = "finish" }
+```
+
+**Every 5 minutes metrics collection:**
+
+```toml
+[daemons.metrics]
+run = "node scripts/collect-metrics.js"
+cron = { schedule = "0 */5 * * * *", retrigger = "always" }
+```
+
+**Weekday report at 9 AM:**
+
+```toml
+[daemons.report]
+run = "python generate-report.py"
+cron = { schedule = "0 0 9 * * 1-5", retrigger = "success" }
+```
+
+## PATH and tool availability
+
+When running cron daemons via `pitchfork boot` (login daemon mode), tools managed by version managers like mise or pyenv may not be on `PATH` because interactive shell hooks haven't run.
+
+Use the `mise` option to wrap your command:
+
+```toml
+[daemons.backup]
+run = "node scripts/backup.js"
+cron = { schedule = "0 0 2 * * *" }
+mise = true  # ensures Node is on PATH even in login daemon context
+```
+
+See the [mise integration guide](/guides/mise-integration) for details.

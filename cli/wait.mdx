@@ -1,0 +1,53 @@
+---
+title: "pitchfork wait"
+description: "Block until a daemon stops, tailing its logs in real time. Exits with the same code as the daemon."
+---
+
+## Synopsis
+
+```bash
+pitchfork wait <daemon>
+pitchfork w <daemon>
+```
+
+**Alias**: `w`
+
+## Description
+
+Blocks the current process until the specified daemon stops running. While waiting, the daemon's log output is streamed to the terminal in real time.
+
+When the daemon exits, `pitchfork wait` exits with the same status code as the daemon process. This makes it useful in scripts that need to synchronize on a daemon completing its work.
+
+## Arguments
+
+<ParamField path="daemon" type="string" required>
+  The name of the daemon to wait for, as defined in `pitchfork.toml` or started with `pitchfork run`.
+</ParamField>
+
+## Examples
+
+```bash
+# Wait for the 'api' daemon to stop
+pitchfork wait api
+
+# Using the alias
+pitchfork w api
+
+# Run a command after the daemon stops
+pitchfork wait api && echo "api has stopped"
+
+# Use in a script to wait for a job daemon
+pitchfork run job -- ./run-migration.sh
+pitchfork wait job
+echo "migration finished with exit code $?"
+```
+
+## Notes
+
+<Note>
+  If the daemon is not currently running when you call `pitchfork wait`, the command exits immediately with a warning.
+</Note>
+
+<Tip>
+  `pitchfork wait` is designed for short-lived daemon processes (like migration scripts or build jobs started with `pitchfork run`). For long-running services, use `pitchfork logs --tail` instead.
+</Tip>

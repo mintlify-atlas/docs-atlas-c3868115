@@ -1,0 +1,137 @@
+---
+title: "Auto restart"
+description: "Configure pitchfork to automatically restart daemons when they crash."
+keywords: ["auto restart", "retry", "crash recovery", "resilience", "failure"]
+---
+
+Pitchfork can automatically restart daemons that exit unexpectedly. Use the `retry` option to control how many times a daemon is retried before it is marked as failed.
+
+## Basic configuration
+
+```toml
+[daemons.api]
+run = "npm run server:api"
+retry = 3  # retry up to 3 times on failure (4 total attempts)
+```
+
+Setting `retry = 3` means pitchfork will make 3 additional attempts after the first failure, for 4 total attempts.
+
+## Infinite retries
+
+Use `retry = true` for daemons that must always be running:
+
+```toml
+[daemons.critical-worker]
+run = "npm run worker"
+retry = true  # retry forever until manually stopped
+```
+
+To disable retries explicitly (the default), use `retry = false` or `retry = 0`.
+
+## CLI override
+
+You can override the retry count from the command line:
+
+```bash
+# Override for pitchfork run
+pitchfork run my-task --retry 3 -- ./my-script.sh
+
+# Override for pitchfork start (overrides pitchfork.toml)
+pitchfork start api --retry 5
+```
+
+## How retry works
+
+Pitchfork uses two different retry strategies depending on when the failure occurs.
+
+### Startup failures
+
+If the daemon fails before its ready check completes, pitchfork retries synchronously with exponential backoff:
+
+```
+$ pitchfork start api
+Daemon fails immediately
+Wait 1s... retry (attempt 1/3)
+Daemon fails again
+Wait 2s... retry (attempt 2/3)
+Daemon fails again
+Wait 4s... retry (attempt 3/3)
+All retries exhausted
+ERROR: daemon api failed with exit code 1
+```
+
+The backoff sequence is 1s, 2s, 4s, 8s, and so on. The `pitchfork start` command blocks until the daemon becomes ready or all retries are exhausted.
+
+**Typical causes:** waiting for a dependency, temporary port conflict, or resource constraints during startup.
+
+### Runtime crashes
+
+If the daemon crashes after successfully starting, the supervisor handles retries in the background:
+
+```
+$ pitchfork start api
+started api
+# daemon runs for a while...
+# daemon crashes unexpectedly
+# supervisor detects crash
+# waits 10 seconds... retry (attempt 1/3)
+# daemon starts successfully
+```
+
+Runtime retries happen every 10 seconds, independently of any CLI commands you're running.
+
+**Typical causes:** transient network issues, memory leaks causing periodic crashes, or external resource failures.
+
+## Example configurations
+
+**Service that might fail transiently:**
+
+```toml
+[daemons.api]
+run = "npm run server"
+retry = 5
+ready_http = "http://localhost:3000/health"
+```
+
+**Database with startup retries:**
+
+```toml
+[daemons.postgres]
+run = "postgres -D /var/lib/pgsql/data"
+retry = 3
+ready_output = "ready to accept connections"
+```
+
+**Mission-critical daemon that should never stay down:**
+
+```toml
+[daemons.payment-processor]
+run = "./processor"
+retry = true
+ready_port = 9000
+```
+
+## Combine with ready checks
+
+Retry and ready checks work together. The ready check determines when a startup attempt is considered successful. If the daemon exits before the ready check passes, it counts as a startup failure and retry kicks in.
+
+```toml
+[daemons.api]
+run = "npm run server"
+retry = 3
+ready_http = "http://localhost:3000/health"  # must pass for startup to succeed
+```
+
+## React to retries with lifecycle hooks
+
+Use lifecycle hooks to log, alert, or take action on each retry attempt or final failure. See the [Lifecycle hooks guide](/guides/lifecycle-hooks) for details.
+
+```toml
+[daemons.api]
+run = "npm run server"
+retry = 3
+
+[daemons.api.hooks]
+on_retry = "echo 'retrying api (attempt $PITCHFORK_RETRY_COUNT)...'"
+on_fail  = "./scripts/alert-team.sh"
+```

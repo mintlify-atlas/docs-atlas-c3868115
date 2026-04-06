@@ -1,0 +1,119 @@
+---
+title: "pitchfork logs"
+description: "Display, filter, and follow log output from one or more managed daemons."
+---
+
+## Synopsis
+
+```bash
+pitchfork logs [flags] [daemons...]
+pitchfork l [flags] [daemons...]
+```
+
+**Alias**: `l`
+
+## Description
+
+Shows logs from managed daemons. Log files are stored at `~/.local/state/pitchfork/logs/<daemon>/<daemon>.log` and include timestamps on every line.
+
+When viewing logs in an interactive terminal, pitchfork automatically uses a pager (controlled by the `$PAGER` environment variable, defaulting to `less`) if the output exceeds the terminal height.
+
+When multiple daemons are specified, logs from all of them are merged and sorted by timestamp.
+
+## Arguments
+
+<ParamField path="daemons" type="string[]">
+  One or more daemon IDs to show logs for. When omitted, logs from all known daemons are shown.
+</ParamField>
+
+## Flags
+
+<ParamField path="-n" type="number">
+  Show only the last N lines. Does not apply when `--since` or `--until` is also used.
+</ParamField>
+
+<ParamField path="--tail" type="flag">
+  Follow logs in real time, printing new lines as they are written. Short form: `-t`. Also accepts `-f` or `--follow`.
+</ParamField>
+
+<ParamField path="--since" type="string">
+  Show only log lines from this point in time. Short form: `-s`.
+
+  Accepted formats:
+  - Full datetime: `"2024-01-15 10:00:00"` or `"2024-01-15 10:00"`
+  - Time only (today's date): `"10:30:00"` or `"10:30"` — if in the future, yesterday is assumed
+  - Relative duration: `"5min"`, `"2h"`, `"1d"`
+</ParamField>
+
+<ParamField path="--until" type="string">
+  Show only log lines up to this point in time. Short form: `-u`.
+
+  Accepted formats:
+  - Full datetime: `"2024-01-15 12:00:00"` or `"2024-01-15 12:00"`
+  - Time only (today's date): `"12:00:00"` or `"12:00"`
+</ParamField>
+
+<ParamField path="--clear" type="flag">
+  Delete log files for the specified daemon(s). Clears logs for all daemons when no daemon IDs are given. Short form: `-c`.
+</ParamField>
+
+<ParamField path="--raw" type="flag">
+  Output log lines without color or formatting. Disables the pager.
+</ParamField>
+
+<ParamField path="--no-pager" type="flag">
+  Disable the pager even when running in an interactive terminal.
+</ParamField>
+
+## Examples
+
+```bash
+# Show all logs for 'api'
+pitchfork logs api
+
+# Show logs for multiple daemons, merged by timestamp
+pitchfork logs api worker
+
+# Show logs for all daemons
+pitchfork logs
+
+# Show the last 50 lines
+pitchfork logs api -n 50
+
+# Follow logs in real time
+pitchfork logs api --tail
+
+# Show logs since a specific datetime
+pitchfork logs api --since '2024-01-15 10:00:00'
+
+# Show logs since a time today
+pitchfork logs api --since '10:30:00'
+
+# Show logs in a time window
+pitchfork logs api --since '10:30' --until '12:00'
+
+# Show logs from the last 5 minutes
+pitchfork logs api --since 5min
+
+# Output raw lines (no color, no pager)
+pitchfork logs api --raw
+
+# Show last 100 raw lines
+pitchfork logs api --raw -n 100
+
+# Delete logs for 'api'
+pitchfork logs api --clear
+
+# Delete logs for all daemons
+pitchfork logs --clear
+```
+
+## Notes
+
+<Note>
+  Log files are stored at `~/.local/state/pitchfork/logs/<daemon-id>/<daemon-id>.log`. Each log line starts with a timestamp in `YYYY-MM-DD HH:MM:SS` format, enabling accurate time-range filtering.
+</Note>
+
+<Tip>
+  Combine `--since` and `--tail` to start following from a specific point in time: `pitchfork logs api --since 5min --tail`
+</Tip>

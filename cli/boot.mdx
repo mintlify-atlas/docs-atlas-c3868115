@@ -1,0 +1,59 @@
+---
+title: "pitchfork boot"
+description: "Register or remove the pitchfork supervisor from automatic system boot startup."
+---
+
+## Synopsis
+
+```bash
+pitchfork boot <subcommand>
+```
+
+## Description
+
+Manages whether the pitchfork supervisor starts automatically when your system boots. Uses platform-specific mechanisms — **launchd** on macOS and **systemd** user services on Linux.
+
+## Subcommands
+
+### `pitchfork boot enable`
+
+Registers pitchfork to start automatically at boot. On macOS, this creates a LaunchAgent plist. On Linux, this creates a systemd user service unit.
+
+```bash
+pitchfork boot enable
+```
+
+### `pitchfork boot disable`
+
+Removes the boot start registration. Pitchfork will no longer start automatically when the system boots. Running daemons are not affected.
+
+```bash
+pitchfork boot disable
+```
+
+### `pitchfork boot status`
+
+Reports whether pitchfork is currently configured to start at boot.
+
+```bash
+pitchfork boot status
+```
+
+## Examples
+
+```bash
+# Register pitchfork to start on boot
+pitchfork boot enable
+
+# Remove pitchfork from boot startup
+pitchfork boot disable
+
+# Check the current boot start configuration
+pitchfork boot status
+```
+
+## Notes
+
+<Note>
+  `pitchfork boot enable` and `pitchfork boot disable` only control whether the **supervisor** starts at boot. Individual daemons with `boot_start = true` in their config are started by the supervisor once it is running.
+</Note>

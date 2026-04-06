@@ -1,0 +1,64 @@
+---
+title: "pitchfork stop"
+description: "Send a graceful stop signal to one or more running daemons, escalating to SIGKILL if needed."
+---
+
+## Synopsis
+
+```bash
+pitchfork stop [flags] [daemons...]
+pitchfork kill [flags] [daemons...]
+```
+
+**Alias**: `kill`
+
+## Description
+
+Sends a stop signal to one or more running daemons using a two-step graceful shutdown strategy:
+
+1. Send `SIGTERM` and poll for up to ~3 seconds (starting at 10ms intervals, then 50ms).
+2. If the process is still running after that window, send `SIGKILL` to force termination.
+
+Most well-behaved processes exit immediately on `SIGTERM`. The escalation to `SIGKILL` ensures that stubborn processes are always terminated.
+
+When using `--all`, daemons are stopped in reverse dependency order — dependents are stopped before the daemons they depend on.
+
+You must provide at least one daemon ID or use `--all`.
+
+## Arguments
+
+<ParamField path="daemons" type="string[]">
+  One or more daemon IDs to stop. Cannot be combined with `--all`.
+</ParamField>
+
+## Flags
+
+<ParamField path="--all" type="flag">
+  Stop all currently running daemons in reverse dependency order. Short form: `-a`. Cannot be combined with daemon ID arguments.
+</ParamField>
+
+## Examples
+
+```bash
+# Stop a single daemon
+pitchfork stop api
+
+# Stop multiple daemons
+pitchfork stop api worker
+
+# Stop all running daemons in reverse dependency order
+pitchfork stop --all
+
+# Using the alias
+pitchfork kill api
+```
+
+## Notes
+
+<Note>
+  `--all` and explicit daemon IDs cannot be used together. Choose one or the other.
+</Note>
+
+<Tip>
+  Daemons stopped with `pitchfork stop` remain in the list with a `stopped` status. Use `pitchfork clean` to remove stopped entries from the list.
+</Tip>

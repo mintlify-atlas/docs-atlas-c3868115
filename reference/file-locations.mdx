@@ -1,0 +1,82 @@
+---
+title: "File locations"
+description: "Where pitchfork stores configuration files, state, logs, and the IPC socket."
+---
+
+## Configuration files
+
+Pitchfork searches for configuration in multiple locations and merges them in precedence order. Later files override earlier ones.
+
+| File | Purpose |
+|------|---------|
+| `/etc/pitchfork/config.toml` | System-wide configuration (namespace: `global`) |
+| `~/.config/pitchfork/config.toml` | User-wide configuration (namespace: `global`) |
+| `.config/pitchfork.toml` | Project configuration (in project's `.config/` subdirectory) |
+| `.config/pitchfork.local.toml` | Project configuration (in project's `.config/` subdirectory) |
+| `pitchfork.toml` | Project configuration (in project root) |
+| `pitchfork.local.toml` | Local project overrides (highest precedence, typically git-ignored) |
+
+Project config files are searched from the filesystem root up to your current directory, so configs in parent directories apply to all subdirectories. Within each directory, precedence from lowest to highest is:
+
+1. `.config/pitchfork.toml`
+2. `.config/pitchfork.local.toml`
+3. `pitchfork.toml`
+4. `pitchfork.local.toml`
+
+<Tip>
+  The `.config/pitchfork.toml` placement mirrors [mise](https://mise.jdx.dev/configuration.html) behavior, letting you store project config in a centralized `.config/` directory if you prefer that layout.
+</Tip>
+
+## State directory
+
+Pitchfork stores all runtime data in `~/.local/state/pitchfork/`.
+
+| Path | Purpose |
+|------|---------|
+| `~/.local/state/pitchfork/state.toml` | Persistent daemon state |
+| `~/.local/state/pitchfork/logs/` | Daemon log files |
+| `~/.local/state/pitchfork/ipc/main.sock` | Unix socket for CLI-to-supervisor communication |
+
+### State file
+
+`~/.local/state/pitchfork/state.toml` tracks:
+
+- All known daemons and their current status
+- Enabled/disabled state for each daemon
+- Last run information
+
+The file is protected with file locking to allow safe concurrent access from multiple CLI commands.
+
+### Log files
+
+Each daemon writes logs to its own subdirectory. The path is derived from the daemon's qualified ID (`namespace/name`) by replacing the `/` with `--`:
+
+```
+~/.local/state/pitchfork/logs/<namespace>--<name>/<namespace>--<name>.log
+```
+
+**Examples:**
+
+| Daemon | Log path |
+|--------|----------|
+| `api` in project `myapp` | `logs/myapp--api/myapp--api.log` |
+| `postgres` in project `yourapp` | `logs/yourapp--postgres/yourapp--postgres.log` |
+| `postgres` in global config | `logs/global--postgres/global--postgres.log` |
+
+The `--` separator is the filesystem-safe encoding of the `/` in qualified daemon IDs. Because `--` is reserved for this encoding, project directory names that contain `--` (or other invalid namespace characters) require an explicit `namespace = "..."` override in `pitchfork.toml`. See [Namespaces](/concepts/namespaces) for details.
+
+### IPC socket
+
+`~/.local/state/pitchfork/ipc/main.sock`
+
+This Unix domain socket is how CLI commands communicate with the supervisor daemon. It is created when the supervisor starts and removed when it stops.
+
+## Boot start files
+
+When `boot_start = true` is set on a daemon, pitchfork registers with the platform's native service manager. The registration file location depends on your operating system:
+
+| Platform | Location |
+|----------|----------|
+| macOS | `~/Library/LaunchAgents/com.pitchfork.agent.plist` |
+| Linux | `~/.config/systemd/user/pitchfork.service` |
+| Windows | Registry key at `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` |

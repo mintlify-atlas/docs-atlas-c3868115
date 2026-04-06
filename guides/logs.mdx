@@ -1,0 +1,173 @@
+---
+title: "Viewing logs"
+description: "View, filter, tail, and manage daemon logs from the command line, TUI, or web UI."
+---
+
+Pitchfork captures stdout and stderr from every daemon and stores them in
+`~/.local/state/pitchfork/logs/`. You can view logs from the CLI, the TUI, or the web UI.
+
+## Basic usage
+
+Show all logs for a daemon:
+
+```bash
+pitchfork logs api
+```
+
+When output exceeds your terminal height, logs are automatically paged using `less` (or `$PAGER`
+if set), starting at the end of the file.
+
+Show logs for multiple daemons at once. Entries are interleaved and sorted by timestamp:
+
+```bash
+pitchfork logs api worker database
+```
+
+Show all logs for all known daemons:
+
+```bash
+pitchfork logs
+```
+
+## Following logs in real time
+
+```bash
+pitchfork logs api --tail
+# aliases: --follow, -t, -f
+```
+
+Press `Ctrl+C` to stop following.
+
+## Limiting line count
+
+Show only the last N lines:
+
+```bash
+pitchfork logs api -n 50
+pitchfork logs api -n 10
+```
+
+When combined with `--since` or `--until`, `-n` limits lines from the filtered results.
+
+## Filtering by time
+
+Use `--since` (`-s`) and `--until` (`-u`) to narrow logs to a time range.
+
+### Relative time
+
+```bash
+# Logs from the last 5 minutes
+pitchfork logs api --since 5min
+
+# Logs from the last 2 hours
+pitchfork logs api --since 2h
+
+# Logs from the last day
+pitchfork logs api --since 1d
+```
+
+### Time only (today's date assumed)
+
+```bash
+pitchfork logs api --since 10:30
+pitchfork logs api --since 14:30:00
+```
+
+If the given time is in the future, pitchfork assumes you meant yesterday.
+
+### Full datetime
+
+```bash
+pitchfork logs api --since "2024-01-15 09:00:00"
+pitchfork logs api --until "2024-01-15 17:00:00"
+pitchfork logs api --since "2024-01-15 09:00" --until "2024-01-15 12:00"
+```
+
+### Combining with line limit
+
+```bash
+# Last 20 lines from the past hour
+pitchfork logs api --since 1h -n 20
+```
+
+## Raw output
+
+Output log lines without color or formatting. Useful for piping to other tools:
+
+```bash
+pitchfork logs api --raw
+
+# Pipe to grep
+pitchfork logs api --raw | grep ERROR
+
+# Save to a file
+pitchfork logs api --raw > api.log
+```
+
+## Disable pager
+
+Force direct output to stdout even when logs would normally trigger the pager:
+
+```bash
+pitchfork logs api --no-pager
+```
+
+## Clearing logs
+
+Delete all logs for a specific daemon:
+
+```bash
+pitchfork logs api --clear
+```
+
+Delete logs for all daemons:
+
+```bash
+pitchfork logs --clear
+```
+
+## Supervisor logs
+
+View pitchfork's own internal logs:
+
+```bash
+pitchfork logs pitchfork
+```
+
+## Log file location
+
+Logs are stored in:
+
+```text
+~/.local/state/pitchfork/logs/<namespace>--<daemon>/
+```
+
+Each daemon has its own log directory using the `namespace--daemon` naming pattern. For example,
+a daemon named `api` in a project with namespace `myapp` has its logs at:
+
+```text
+~/.local/state/pitchfork/logs/myapp--api/
+```
+
+Log files persist across restarts. Each daemon appends to the same log file, so you can see
+history from previous runs.
+
+## Log flush interval
+
+By default, log output is flushed to disk every 500 ms. You can adjust this in your settings:
+
+```toml
+# ~/.config/pitchfork/config.toml
+[settings.supervisor]
+log_flush_interval = "1s"
+```
+
+Lower values make logs appear sooner in the UI at the cost of slightly higher I/O.
+
+## Viewing logs in the TUI and web UI
+
+You can also view live logs without leaving your terminal using the TUI, or from a browser using
+the web UI.
+
+- [Terminal UI (TUI)](/guides/tui) — `pitchfork tui`, then press `l` or `Enter` on a daemon.
+- [Web UI](/guides/web-ui) — select a daemon to see its real-time log stream.

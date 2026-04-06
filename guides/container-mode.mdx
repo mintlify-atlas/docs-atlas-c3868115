@@ -1,0 +1,102 @@
+---
+title: "Container mode"
+description: "Run pitchfork as PID 1 inside a Docker container with proper zombie reaping and signal forwarding."
+---
+
+<Warning>
+  Container mode is an **experimental** feature. Its behavior may change in future releases and it
+  is not guaranteed to work in all environments. Use it at your own risk.
+</Warning>
+
+Container mode lets you use pitchfork as the entrypoint of a Docker container, handling the
+special responsibilities that come with running as PID 1.
+
+## The problem with PID 1 in Docker
+
+When a process runs as PID 1 inside a container, it becomes responsible for two things that a
+normal init system (like systemd) would handle automatically:
+
+**Zombie reaping** — When a child process exits, the kernel re-parents any of its orphaned
+children to PID 1. Without an explicit `waitpid` call, those processes accumulate as zombies in
+the process table indefinitely.
+
+**Signal forwarding** — The Linux kernel does not apply default signal handlers to PID 1. A bare
+`SIGTERM` sent by `docker stop` is silently ignored unless PID 1 explicitly catches it.
+
+Running pitchfork as a container entrypoint without container mode means orphaned processes from
+your daemons may pile up as zombies, and `docker stop` may hang or force-kill the container after
+its timeout.
+
+## Enable container mode
+
+<Tabs>
+  <Tab title="CLI flag (recommended)">
+    ```bash
+    pitchfork supervisor run --container
+    ```
+  </Tab>
+  <Tab title="Environment variable">
+    ```bash
+    PITCHFORK_CONTAINER=true pitchfork supervisor run
+    ```
+  </Tab>
+  <Tab title="Settings file">
+    ```toml
+    [settings.supervisor]
+    container = true
+    ```
+  </Tab>
+</Tabs>
+
+The CLI flag and environment variable take priority over the settings file.
+
+## What container mode does
+
+When container mode is enabled, pitchfork makes two changes to its signal handling:
+
+1. **SIGCHLD handler** — pitchfork installs a handler that reaps all orphaned and zombie child
+   processes. Only processes _not_ managed by the supervisor are reaped this way; managed daemons
+   are tracked and reaped by their own monitoring tasks.
+
+2. **SIGTERM / SIGINT routing** — pitchfork catches these signals and runs its normal graceful
+   shutdown sequence, stopping all managed daemons cleanly before the process exits. This ensures
+   `docker stop` works correctly.
+
+## Example Dockerfile
+
+```dockerfile
+FROM debian:bookworm-slim
+
+# Install pitchfork
+COPY --from=ghcr.io/jdx/pitchfork:latest /usr/local/bin/pitchfork /usr/local/bin/pitchfork
+
+# Copy your application and config
+COPY pitchfork.toml /app/pitchfork.toml
+WORKDIR /app
+
+# Run pitchfork as PID 1 in container mode
+ENTRYPOINT ["pitchfork", "supervisor", "run", "--container"]
+```
+
+## Example pitchfork.toml for containers
+
+```toml
+[settings.supervisor]
+container = true
+
+[daemons.api]
+run        = "node server.js"
+ready_http = "http://localhost:3000/health"
+retry      = true
+
+[daemons.worker]
+run     = "python worker.py"
+depends = ["api"]
+retry   = true
+```
+
+<Note>
+  Using `retry = true` in containers is recommended for daemons that should always be running.
+  If a daemon crashes, pitchfork will restart it automatically instead of leaving the container
+  in a degraded state.
+</Note>

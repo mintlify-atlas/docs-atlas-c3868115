@@ -1,97 +1,101 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Pitchfork — Daemons with DX"
+description: "Manage background daemons with a focus on developer experience. Auto start/stop, ready checks, cron scheduling, and project-based configuration."
 ---
 
-## Setting up
+Pitchfork is a CLI for managing background daemons. Start services once, automatically start them when you enter a project directory, wait for them to be ready, and let them run while you focus on your code.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get pitchfork running and launch your first daemon in under 5 minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Installation" icon="download" href="/installation">
+    Install via mise, cargo, or download a pre-built binary.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Configuration Reference" icon="sliders" href="/reference/configuration">
+    Complete reference for pitchfork.toml daemon configuration options.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="CLI Reference" icon="terminal" href="/cli/index">
+    Every command, subcommand, and flag documented with examples.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Why Pitchfork?
 
-Everything you need to create world-class documentation.
+Managing development services is tedious. You restart the same services every time you open a terminal, forget to stop them when you switch projects, and waste time waiting for databases to be ready before your app can connect.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+Pitchfork solves this:
 
-## Need inspiration?
+<CardGroup cols={2}>
+  <Card title="Start once, use everywhere" icon="circle-check">
+    Pitchfork only starts a daemon if it's not already running — safe to call from any script.
+  </Card>
+  <Card title="Auto start/stop" icon="arrows-rotate">
+    Shell hooks automatically start daemons when you `cd` into a project and stop them when you leave.
+  </Card>
+  <Card title="Ready checks" icon="heart-pulse">
+    Wait for a service to be truly ready — via HTTP, port, output pattern, or custom command.
+  </Card>
+  <Card title="Dependency ordering" icon="diagram-project">
+    Define dependencies between services and Pitchfork starts them in the right order, in parallel.
+  </Card>
+</CardGroup>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+## Get started
+
+<Steps>
+  <Step title="Install Pitchfork">
+    ```bash
+    mise use -g pitchfork
+    ```
+    Or with cargo: `cargo install pitchfork-cli`
+  </Step>
+  <Step title="Create a pitchfork.toml in your project">
+    ```toml pitchfork.toml
+    [daemons.api]
+    run = "npm run dev"
+    ready_http = "http://localhost:3000/health"
+    auto = ["start", "stop"]
+
+    [daemons.postgres]
+    run = "postgres -D /var/lib/pgsql/data"
+    ready_output = "ready to accept connections"
+    auto = ["start", "stop"]
+    ```
+  </Step>
+  <Step title="Enable the shell hook">
+    ```bash
+    echo 'eval "$(pitchfork activate bash)"' >> ~/.bashrc
+    ```
+    Now daemons start automatically when you enter the project directory.
+  </Step>
+  <Step title="Start all daemons">
+    ```bash
+    pitchfork start --all
+    ```
+    Pitchfork starts dependencies first, waits for each to be ready, then starts the next.
+  </Step>
+</Steps>
+
+## Explore the docs
+
+<CardGroup cols={3}>
+  <Card title="Shell Hook" icon="hook" href="/guides/shell-hook">
+    Auto start/stop daemons when changing directories.
+  </Card>
+  <Card title="Ready Checks" icon="circle-check" href="/guides/ready-checks">
+    Configure how Pitchfork knows a daemon is ready.
+  </Card>
+  <Card title="Auto Restart" icon="rotate" href="/guides/auto-restart">
+    Automatically recover from crashes with retry policies.
+  </Card>
+  <Card title="Scheduling" icon="clock" href="/guides/scheduling">
+    Run tasks on a cron schedule.
+  </Card>
+  <Card title="File Watching" icon="eye" href="/guides/file-watching">
+    Restart daemons when source files change.
+  </Card>
+  <Card title="TUI" icon="display" href="/guides/tui">
+    Interactive terminal dashboard with live status and logs.
+  </Card>
+</CardGroup>

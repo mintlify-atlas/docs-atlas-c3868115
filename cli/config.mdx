@@ -1,0 +1,187 @@
+---
+title: "pitchfork config"
+description: "Manage and edit pitchfork.toml configuration files, including adding and removing daemon entries."
+---
+
+## Synopsis
+
+```bash
+pitchfork config [subcommand]
+pitchfork cfg [subcommand]
+```
+
+**Alias**: `cfg`
+
+## Description
+
+Without a subcommand, lists all `pitchfork.toml` files found in the filesystem hierarchy from the current directory upward. This includes project-level files (`pitchfork.toml`, `pitchfork.local.toml`, `.config/pitchfork.toml`) and user/system-level config files.
+
+Subcommands allow you to add and remove daemon entries directly from the command line without manually editing TOML files.
+
+## Subcommands
+
+### `pitchfork config add`
+
+Adds a new daemon entry to the nearest `pitchfork.toml` in the current directory hierarchy. Creates `pitchfork.toml` in the current directory if no project config file is found.
+
+**Usage**: `pitchfork config add [flags] <id> [args...]`
+
+**Alias**: `a`
+
+<ParamField path="id" type="string" required>
+  The daemon ID to add (e.g., `api` or `namespace/api`).
+</ParamField>
+
+<ParamField path="args" type="string[]">
+  Command and arguments to run as the daemon. An alternative to `--run`.
+</ParamField>
+
+<ParamField path="--run" type="string">
+  The shell command string to run as the daemon.
+</ParamField>
+
+<ParamField path="--retry" type="string">
+  Number of restart attempts on failure. Use `"true"` for infinite retries, `"false"` or `"0"` to disable.
+</ParamField>
+
+<ParamField path="--watch" type="string[]">
+  Glob patterns to watch for file changes that trigger a daemon restart. Can be specified multiple times.
+</ParamField>
+
+<ParamField path="--dir" type="string">
+  Working directory for the daemon process.
+</ParamField>
+
+<ParamField path="--env" type="string[]">
+  Environment variables in `KEY=value` format. Can be specified multiple times.
+</ParamField>
+
+<ParamField path="--ready-delay" type="number">
+  Seconds to wait before considering the daemon ready.
+</ParamField>
+
+<ParamField path="--ready-output" type="string">
+  Regex pattern to match in daemon output to declare it ready.
+</ParamField>
+
+<ParamField path="--ready-http" type="string">
+  HTTP URL to poll for a 2xx response to declare the daemon ready.
+</ParamField>
+
+<ParamField path="--ready-port" type="number">
+  TCP port to check for readiness.
+</ParamField>
+
+<ParamField path="--ready-cmd" type="string">
+  Shell command to poll for readiness (exit code 0 = ready).
+</ParamField>
+
+<ParamField path="--expected-port" type="number[]">
+  Ports the daemon is expected to bind to. Can be specified multiple times or comma-separated.
+</ParamField>
+
+<ParamField path="--auto-bump-port" type="flag">
+  Find an available port automatically if the expected port is in use.
+</ParamField>
+
+<ParamField path="--depends" type="string[]">
+  Daemon IDs that must be started before this daemon. Can be specified multiple times.
+</ParamField>
+
+<ParamField path="--boot-start" type="flag">
+  Start this daemon automatically when the pitchfork supervisor starts at boot.
+</ParamField>
+
+<ParamField path="--autostart" type="flag">
+  Start this daemon automatically when you enter the project directory (requires shell hook).
+</ParamField>
+
+<ParamField path="--autostop" type="flag">
+  Stop this daemon automatically when you leave the project directory (requires shell hook).
+</ParamField>
+
+<ParamField path="--on-ready" type="string">
+  Shell command to run when the daemon becomes ready.
+</ParamField>
+
+<ParamField path="--on-fail" type="string">
+  Shell command to run when the daemon fails.
+</ParamField>
+
+<ParamField path="--on-retry" type="string">
+  Shell command to run before each retry attempt.
+</ParamField>
+
+<ParamField path="--on-stop" type="string">
+  Shell command to run when the daemon is explicitly stopped by pitchfork.
+</ParamField>
+
+<ParamField path="--on-exit" type="string">
+  Shell command to run on any daemon termination (clean exit, crash, or stop).
+</ParamField>
+
+<ParamField path="--cron-schedule" type="string">
+  Cron schedule expression (6 fields: second minute hour day month weekday).
+</ParamField>
+
+<ParamField path="--cron-retrigger" type="string">
+  Cron retrigger behavior when the previous run is still active. One of: `finish`, `always`, `success`, `fail`. Defaults to `finish`.
+</ParamField>
+
+---
+
+### `pitchfork config remove`
+
+Removes a daemon entry from the nearest project-level `pitchfork.toml`.
+
+**Usage**: `pitchfork config remove <id>`
+
+**Alias**: `rm`
+
+<ParamField path="id" type="string" required>
+  The daemon ID to remove (e.g., `api` or `namespace/api`).
+</ParamField>
+
+## Examples
+
+```bash
+# List all pitchfork.toml files in scope
+pitchfork config
+
+# Add a daemon using positional args
+pitchfork config add api bun run server
+
+# Add a daemon with an explicit --run string
+pitchfork config add api --run 'npm start'
+
+# Add with arguments after --
+pitchfork config add api -- bun run server
+
+# Add with a retry policy
+pitchfork config add api --run 'npm start' --retry 3
+
+# Add with file watching
+pitchfork config add api --run 'npm start' --watch 'src/**/*.ts'
+
+# Add with auto start/stop on directory change
+pitchfork config add api --run 'npm start' --autostart --autostop
+
+# Add with a daemon dependency
+pitchfork config add worker --run './worker' --depends api
+
+# Remove a daemon from config
+pitchfork config remove api
+
+# Using the alias
+pitchfork cfg add api -- node server.js
+```
+
+## Notes
+
+<Note>
+  `pitchfork config add` writes to the nearest existing `pitchfork.toml` file in the current directory hierarchy. If none exists, it creates `pitchfork.toml` in the current directory.
+</Note>
+
+<Tip>
+  After adding a daemon with `pitchfork config add`, start it immediately with `pitchfork start <id>`.
+</Tip>

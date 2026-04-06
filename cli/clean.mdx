@@ -1,0 +1,35 @@
+---
+title: "pitchfork clean"
+description: "Remove stopped and failed daemon entries from the pitchfork list."
+---
+
+## Synopsis
+
+```bash
+pitchfork clean
+pitchfork c
+```
+
+**Alias**: `c`
+
+## Description
+
+Removes entries for daemons that are no longer running from pitchfork's tracked state. This affects daemons with a `stopped`, `failed`, or `errored` status. Running daemons and their configurations in `pitchfork.toml` are not affected.
+
+Use `clean` to tidy up the output of `pitchfork list` after stopping daemons or after failed runs.
+
+## Examples
+
+```bash
+# Remove all stopped and failed entries
+pitchfork clean
+
+# Using the alias
+pitchfork c
+```
+
+## Notes
+
+<Note>
+  `pitchfork clean` only removes entries from the in-memory and persisted daemon state. It does not delete log files or modify `pitchfork.toml`. Daemons removed by `clean` will reappear as `available` if they are still defined in config.
+</Note>

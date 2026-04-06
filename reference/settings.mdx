@@ -1,0 +1,310 @@
+---
+title: "Settings reference"
+description: "All configurable settings for pitchfork, grouped by section. Set via pitchfork.toml, user config, or environment variables."
+---
+
+Settings control the behavior of the pitchfork supervisor, web UI, TUI, and IPC. They can be configured in multiple places. Sources are applied in this order (later sources win):
+
+| Priority | Source |
+|----------|--------|
+| 1 (lowest) | `/etc/pitchfork/config.toml` — `[settings]` section |
+| 2 | `~/.config/pitchfork/config.toml` — `[settings]` section |
+| 3 | `pitchfork.toml` or `pitchfork.local.toml` — `[settings]` section |
+| 4 (highest) | Environment variables |
+
+## Configuring settings
+
+### In pitchfork.toml
+
+Add a `[settings]` section to any `pitchfork.toml` file:
+
+```toml pitchfork.toml
+[daemons.myapp]
+run = "node server.js"
+
+[settings.general]
+autostop_delay = "5m"
+log_level = "debug"
+
+[settings.web]
+auto_start = true
+bind_address = "0.0.0.0"
+bind_port = 8080
+
+[settings.tui]
+refresh_rate = "1s"
+
+[settings.supervisor]
+file_watch_debounce = "2s"
+```
+
+### In user config
+
+For settings that apply to all projects, add a `[settings]` section to `~/.config/pitchfork/config.toml`:
+
+```toml ~/.config/pitchfork/config.toml
+[settings.general]
+log_level = "info"
+
+[settings.web]
+auto_start = true
+```
+
+### Via environment variables
+
+Every setting has a corresponding environment variable that overrides all file configuration:
+
+```bash
+export PITCHFORK_LOG=debug
+export PITCHFORK_WEB_AUTO_START=true
+export PITCHFORK_AUTOSTOP_DELAY=5m
+```
+
+## General settings
+
+<ParamField path="general.autostop_delay" type="Duration" default="1m">
+  How long to wait before stopping a daemon after you leave its directory (when using `auto = ["stop"]` with the shell hook).
+
+  This delay prevents unnecessary stop/start cycles when briefly switching directories.
+
+  **Env var:** `PITCHFORK_AUTOSTOP_DELAY`
+
+  ```toml
+  [settings.general]
+  autostop_delay = "30s"   # wait 30 seconds before stopping
+  ```
+
+  Set to `"0s"` to stop daemons immediately when you leave the directory.
+</ParamField>
+
+<ParamField path="general.interval" type="Duration" default="10s">
+  How often the supervisor refreshes its internal state and checks daemon health, config file updates, and process synchronization.
+
+  **Env var:** `PITCHFORK_INTERVAL`
+
+  Lower values give more responsive status updates at the cost of more resource use.
+</ParamField>
+
+<ParamField path="general.log_level" type="string" default="info">
+  Verbosity of log output to the console. Accepted values: `trace`, `debug`, `info`, `warn`, `error`.
+
+  **Env var:** `PITCHFORK_LOG`
+
+  <Note>The supervisor reads this only at startup. Use `pitchfork supervisor run --force` to restart with new log settings.</Note>
+</ParamField>
+
+<ParamField path="general.log_file_level" type="string" default="info">
+  Verbosity of log output written to log files. Can be set independently from `log_level` to keep verbose logs on disk without cluttering the console.
+
+  **Env var:** `PITCHFORK_LOG_FILE_LEVEL`
+</ParamField>
+
+<ParamField path="general.mise" type="boolean" default="false">
+  When `true`, wraps every daemon command globally with `mise x --` to activate mise-managed tool versions and environment variables.
+
+  **Env var:** `PITCHFORK_MISE`
+
+  Individual daemons can override this with `mise = true` or `mise = false` in their daemon configuration. Useful when pitchfork is started as a login item or boot daemon where the shell profile has not been sourced.
+</ParamField>
+
+<ParamField path="general.mise_bin" type="string" default="">
+  Explicit path to the `mise` binary. When not set, pitchfork searches these locations in order:
+  - `~/.local/bin/mise`
+  - `~/.cargo/bin/mise`
+  - `/usr/local/bin/mise`
+  - `/opt/homebrew/bin/mise`
+
+  **Env var:** `PITCHFORK_MISE_BIN`
+</ParamField>
+
+## IPC settings
+
+Settings that control communication between the CLI and the supervisor daemon.
+
+<ParamField path="ipc.connect_attempts" type="integer" default="5">
+  Number of times to retry connecting to the supervisor before giving up. Each attempt uses exponential backoff between `connect_min_delay` and `connect_max_delay`.
+
+  **Env var:** `PITCHFORK_IPC_CONNECT_ATTEMPTS`
+</ParamField>
+
+<ParamField path="ipc.connect_min_delay" type="Duration" default="100ms">
+  Initial delay between connection retry attempts. The actual delay increases exponentially up to `connect_max_delay`.
+
+  **Env var:** `PITCHFORK_IPC_CONNECT_MIN_DELAY`
+</ParamField>
+
+<ParamField path="ipc.connect_max_delay" type="Duration" default="1s">
+  Maximum delay between connection retry attempts. Exponential backoff will not exceed this value.
+
+  **Env var:** `PITCHFORK_IPC_CONNECT_MAX_DELAY`
+</ParamField>
+
+<ParamField path="ipc.request_timeout" type="Duration" default="5s">
+  Maximum time to wait for a response from the supervisor for most operations. Daemon start operations may use a longer timeout calculated from the daemon's `ready_delay` plus a buffer.
+
+  **Env var:** `PITCHFORK_IPC_REQUEST_TIMEOUT`
+</ParamField>
+
+<ParamField path="ipc.rate_limit" type="integer" default="100">
+  Maximum IPC requests per second per connection. Uses a sliding window algorithm to prevent local denial-of-service. Increase if you have automated tools making many rapid requests.
+
+  **Env var:** `PITCHFORK_IPC_RATE_LIMIT`
+</ParamField>
+
+<ParamField path="ipc.rate_limit_window" type="Duration" default="1s">
+  The time window for rate limit calculations. `rate_limit` requests are allowed within each window.
+
+  **Env var:** `PITCHFORK_IPC_RATE_LIMIT_WINDOW`
+</ParamField>
+
+## Web settings
+
+Settings for the pitchfork web UI.
+
+<ParamField path="web.auto_start" type="boolean" default="false">
+  When `true`, the web UI server starts automatically alongside the supervisor. By default the web UI must be started manually with `pitchfork web`.
+
+  **Env var:** `PITCHFORK_WEB_AUTO_START`
+</ParamField>
+
+<ParamField path="web.bind_address" type="string" default="127.0.0.1">
+  IP address the web UI listens on.
+
+  **Env var:** `PITCHFORK_WEB_BIND_ADDRESS`
+
+  <Warning>
+    The default `127.0.0.1` allows only local connections. Setting this to `0.0.0.0` exposes the web UI to your entire network.
+  </Warning>
+</ParamField>
+
+<ParamField path="web.bind_port" type="integer" default="3120">
+  Port for the web UI. If this port is in use, pitchfork tries subsequent ports up to `port_attempts` times.
+
+  **Env var:** `PITCHFORK_WEB_BIND_PORT`
+</ParamField>
+
+<ParamField path="web.port_attempts" type="integer" default="10">
+  Number of consecutive ports to try if the configured port is occupied. With `bind_port = 3120` and `port_attempts = 10`, pitchfork tries 3120 through 3129.
+
+  **Env var:** `PITCHFORK_WEB_PORT_ATTEMPTS`
+</ParamField>
+
+<ParamField path="web.log_lines" type="integer" default="100">
+  Number of log lines to display initially when viewing daemon logs in the web UI. More lines means more history visible but a slower initial load.
+
+  **Env var:** `PITCHFORK_WEB_LOG_LINES`
+</ParamField>
+
+<ParamField path="web.base_path" type="string" default="">
+  URL path prefix for the web UI. Useful when running behind a reverse proxy that routes a path prefix to pitchfork.
+
+  **Env var:** `PITCHFORK_WEB_PATH`
+
+  For example, `base_path = "ps"` serves the web UI at `/ps/`. The `--web-path` CLI flag takes priority over this setting.
+</ParamField>
+
+<ParamField path="web.sse_poll_interval" type="Duration" default="500ms">
+  How often the web UI polls for new log lines when streaming logs via Server-Sent Events. Lower values provide more real-time updates at the cost of more resource use.
+
+  **Env var:** `PITCHFORK_WEB_SSE_POLL_INTERVAL`
+</ParamField>
+
+## TUI settings
+
+Settings for the interactive terminal UI (`pitchfork tui`).
+
+<ParamField path="tui.refresh_rate" type="Duration" default="2s">
+  How often the TUI refreshes the daemon list and status information.
+
+  **Env var:** `PITCHFORK_TUI_REFRESH_RATE`
+</ParamField>
+
+<ParamField path="tui.tick_rate" type="Duration" default="100ms">
+  How often the TUI event loop checks for keyboard input and other events. Lower values improve input responsiveness but increase CPU use.
+
+  **Env var:** `PITCHFORK_TUI_TICK_RATE`
+</ParamField>
+
+<ParamField path="tui.stat_history" type="integer" default="60">
+  Number of CPU and memory stat samples to retain per daemon for graphs. With the default `refresh_rate` of `2s`, 60 samples represents approximately 2 minutes of history.
+
+  **Env var:** `PITCHFORK_TUI_STAT_HISTORY`
+</ParamField>
+
+<ParamField path="tui.message_duration" type="Duration" default="3s">
+  How long status messages (such as "Daemon started") remain visible in the TUI before automatically clearing.
+
+  **Env var:** `PITCHFORK_TUI_MESSAGE_DURATION`
+</ParamField>
+
+## Supervisor settings
+
+Internal settings for the pitchfork supervisor daemon.
+
+<ParamField path="supervisor.ready_check_interval" type="Duration" default="500ms">
+  How often to poll when checking if a daemon is ready using `ready_http`, `ready_port`, or `ready_cmd`. Lower values detect readiness faster at the cost of more resource use.
+
+  **Env var:** `PITCHFORK_READY_CHECK_INTERVAL`
+</ParamField>
+
+<ParamField path="supervisor.file_watch_debounce" type="Duration" default="1s">
+  How long to wait after the last file change before triggering a daemon restart. This prevents rapid restart cycles when many files change at once (e.g., during a build or `git checkout`).
+
+  **Env var:** `PITCHFORK_FILE_WATCH_DEBOUNCE`
+</ParamField>
+
+<ParamField path="supervisor.log_flush_interval" type="Duration" default="500ms">
+  How often daemon log output is flushed to disk. Lower values make logs appear faster in the UI.
+
+  **Env var:** `PITCHFORK_LOG_FLUSH_INTERVAL`
+</ParamField>
+
+<ParamField path="supervisor.stop_timeout" type="Duration" default="5s">
+  Maximum time to wait for a daemon to exit gracefully after receiving `SIGTERM` before sending `SIGKILL`. Increase this for daemons that need time to flush data or close connections.
+
+  **Env var:** `PITCHFORK_STOP_TIMEOUT`
+</ParamField>
+
+<ParamField path="supervisor.restart_delay" type="Duration" default="100ms">
+  Brief pause between stopping and starting a daemon during a restart. Helps ensure resources such as ports are fully released before the new process starts.
+
+  **Env var:** `PITCHFORK_RESTART_DELAY`
+</ParamField>
+
+<ParamField path="supervisor.cron_check_interval" type="Duration" default="10s">
+  How often the supervisor checks whether any cron-scheduled daemons should be triggered. The default of `10s` supports sub-minute cron schedules.
+
+  **Env var:** `PITCHFORK_CRON_CHECK_INTERVAL`
+</ParamField>
+
+<ParamField path="supervisor.watch_interval" type="Duration" default="10s">
+  How often the file watcher polls for filesystem changes when using `watch` patterns. Lower values detect changes faster but increase CPU and I/O use.
+
+  **Env var:** `PITCHFORK_WATCH_INTERVAL`
+</ParamField>
+
+<ParamField path="supervisor.http_client_timeout" type="Duration" default="5s">
+  Maximum time to wait for a response when polling `ready_http` endpoints during readiness checks. Increase if your services take a while to respond during startup.
+
+  **Env var:** `PITCHFORK_HTTP_CLIENT_TIMEOUT`
+</ParamField>
+
+<ParamField path="supervisor.port_bump_attempts" type="integer" default="10">
+  Maximum number of port increments to try when `auto_bump_port = true` is set on a daemon. With `port = [3000]` and `port_bump_attempts = 10`, pitchfork tries ports 3000 through 3009 before reporting failure.
+
+  **Env var:** `PITCHFORK_PORT_BUMP_ATTEMPTS`
+</ParamField>
+
+<ParamField path="supervisor.container" type="boolean" default="false">
+  Enable container/PID 1 mode for running pitchfork inside Docker containers. When enabled, pitchfork installs a `SIGCHLD` handler to reap orphaned child processes and routes `SIGTERM`/`SIGINT` through the graceful shutdown sequence. Can also be set with the `--container` CLI flag on `pitchfork supervisor run`.
+
+  **Env var:** `PITCHFORK_CONTAINER`
+</ParamField>
+
+<ParamField path="supervisor.cpu_violation_threshold" type="integer" default="3">
+  Number of consecutive CPU-over-limit samples required before a daemon is killed. A single sample below the limit resets the counter. This prevents killing daemons during transient spikes (e.g., JIT warm-up).
+
+  **Env var:** `PITCHFORK_CPU_VIOLATION_THRESHOLD`
+
+  With the default `general.interval` of `10s`, a threshold of `3` means a daemon must exceed its `cpu_limit` for approximately 30 seconds before being killed.
+</ParamField>

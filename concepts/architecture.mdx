@@ -1,0 +1,197 @@
+---
+title: "Architecture"
+description: "A technical deep-dive into how Pitchfork is built."
+---
+
+This page is for developers who want to understand Pitchfork's internals — how processes are managed, how state is stored, and how the different components fit together.
+
+## System overview
+
+```
+┌────────────────────────────────────────────────────────────┐
+│                         USER                                │
+│           pitchfork start/stop/status/run/logs              │
+└───────────────────────────┬────────────────────────────────┘
+                            │
+                            ▼
+┌────────────────────────────────────────────────────────────┐
+│                          CLI                                │
+│  • Reads pitchfork.toml configs                             │
+│  • Sends IPC requests                                       │
+└───────────────────────────┬────────────────────────────────┘
+                            │ Unix socket
+                            │ ~/.local/state/pitchfork/ipc/main.sock
+                            ▼
+┌────────────────────────────────────────────────────────────┐
+│                       SUPERVISOR                            │
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐         │
+│  │ IPC Server  │  │  Interval   │  │    Cron     │         │
+│  │             │  │  Watcher    │  │   Watcher   │         │
+│  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘         │
+│         │                │                │                 │
+│         └────────────────┼────────────────┘                 │
+│                          ▼                                  │
+│              ┌───────────────────────┐                      │
+│              │   Daemon management   │                      │
+│              │  • spawn processes    │                      │
+│              │  • monitor output     │                      │
+│              │  • handle retries     │                      │
+│              └───────────────────────┘                      │
+└────────────────────────────────────────────────────────────┘
+                            │
+             ┌──────────────┼──────────────┐
+             ▼              ▼              ▼
+        ┌─────────┐   ┌─────────┐   ┌─────────┐
+        │ Daemon  │   │ Daemon  │   │ Daemon  │
+        └─────────┘   └─────────┘   └─────────┘
+```
+
+## Components
+
+| Component | Source | Purpose |
+|-----------|--------|---------|
+| CLI | `src/cli/` | User commands, config parsing, IPC client |
+| Supervisor | `src/supervisor/` | Background process, daemon management |
+| IPC | `src/ipc/` | Unix socket communication with MessagePack serialization |
+| State file | `src/state_file.rs` | Persistent TOML state with file locking |
+
+## Supervisor auto-start
+
+The supervisor is a long-lived background process. The CLI never manages daemons directly — it always delegates through IPC.
+
+When you run any Pitchfork command:
+
+1. The CLI checks whether the supervisor is listening at `~/.local/state/pitchfork/ipc/main.sock`.
+2. If the socket is absent, the CLI forks and exec's the supervisor in the background.
+3. The CLI then connects and sends its request.
+
+The supervisor continues running until explicitly stopped or the machine reboots, keeping all managed daemons alive independently of any terminal session.
+
+## IPC protocol
+
+The CLI and supervisor communicate over a Unix domain socket using **MessagePack** serialization (or JSON when the `PITCHFORK_IPC_JSON` environment variable is set, useful for debugging).
+
+Requests from the CLI include operations such as `Run`, `Stop`, `GetActiveDaemons`, and `UpdateShellDir`. The supervisor replies with typed responses like `DaemonStart`, `DaemonReady`, `DaemonFailed`, and `PortConflict`.
+
+## Background watchers
+
+The supervisor runs two background tasks continuously alongside the IPC server.
+
+### Interval watcher (every 10 seconds)
+
+- Refreshes process state — checks which PIDs are still alive.
+- Handles autostop — stops daemons when the shell that started them changes out of the project directory.
+- Retries failed daemons that have remaining retry attempts.
+- Checks resource limits (CPU and memory) for all running daemons.
+
+### Cron watcher (every 60 seconds)
+
+- Scans daemons with `cron` schedules.
+- Triggers execution according to the configured retrigger policy (`skip`, `queue`, or `restart`).
+
+### File watcher (event-driven)
+
+- Watches filesystem paths specified in a daemon's `watch` field.
+- Restarts the daemon when a matching file changes.
+
+## Daemon states
+
+| State | Meaning |
+|-------|---------|
+| `Running` | Process is alive and has passed its ready check (if any) |
+| `Waiting` | Process started; supervisor is polling the ready check |
+| `Stopping` | SIGTERM sent; supervisor is waiting for the process to exit |
+| `Stopped` | Process exited with code 0 |
+| `Errored` | Process exited with a non-zero exit code |
+
+State transitions are always written to the state file before the supervisor acts on them, ensuring the on-disk record stays consistent even if the supervisor is interrupted.
+
+## State persistence
+
+All runtime state is stored in `~/.local/state/pitchfork/state.toml`. This file is read and written under an `fslock` file lock to prevent concurrent corruption when multiple CLI invocations run simultaneously.
+
+```toml
+[daemons.myapp]
+id = "myapp"
+pid = 12345
+status = "running"
+dir = "/path/to/project"
+autostop = true
+retry = 2
+retry_count = 0
+
+[disabled]
+# Set of disabled daemon IDs
+
+[shell_dirs]
+# Map of shell_pid → working directory
+```
+
+The `shell_dirs` map is how autostop works: each interactive shell reports its current directory via `UpdateShellDir` IPC calls (installed by the shell hook), and the interval watcher stops daemons whose owning shell has left the project directory.
+
+## Process spawning
+
+When the supervisor receives a `Run` request:
+
+1. Checks whether the daemon is already running (PID exists and is alive).
+2. Prepends `exec` to the command to replace the shell process with the target binary directly, eliminating an unnecessary wrapper process.
+3. Creates the log file at `~/.local/share/pitchfork/logs/<namespace>--<name>/<namespace>--<name>.log`.
+4. Spawns the process with piped stdout and stderr.
+5. Records the PID in the state file.
+6. Starts a monitoring task that polls or waits for the ready check.
+
+## Process termination
+
+Pitchfork uses a two-phase graceful shutdown:
+
+<Steps>
+  <Step title="SIGTERM">
+    The supervisor sends SIGTERM to the process (and its children first). It then polls every 10 ms, waiting up to approximately 3 seconds for the process to exit voluntarily.
+  </Step>
+  <Step title="SIGKILL">
+    If the process has not exited after the grace period, the supervisor sends SIGKILL to force termination.
+  </Step>
+</Steps>
+
+This ensures well-behaved processes have time to flush buffers and close connections, while stubborn processes are always eventually cleaned up. Zombie processes are detected correctly and do not trigger unnecessary escalation.
+
+## Readiness detection
+
+When a ready check is configured, the supervisor keeps the daemon in the `Waiting` state until the check passes. The first check to succeed marks the daemon as `Running`.
+
+| Method | Config key | Trigger |
+|--------|-----------|---------|
+| Delay | `ready_delay` | Wait N seconds; if still running, mark ready |
+| Output match | `ready_output` | A regex matches a line on stdout or stderr |
+| HTTP | `ready_http` | An HTTP endpoint returns a 2xx response |
+| Port | `ready_port` | A TCP port is accepting connections |
+| Command | `ready_cmd` | A shell command exits with code 0 |
+
+```toml
+[daemons.api]
+run = "npm run dev"
+ready_http = "http://localhost:3000/health"
+
+[daemons.worker]
+run = "./worker"
+ready_output = "Worker started"
+
+[daemons.db]
+run = "postgres -D ~/.local/share/postgres/data"
+ready_port = 5432
+```
+
+## Key source files
+
+| File | Purpose |
+|------|---------|
+| `src/supervisor/mod.rs` | Supervisor struct, startup, signal handling |
+| `src/supervisor/lifecycle.rs` | Daemon start/stop operations |
+| `src/supervisor/watchers.rs` | Interval, cron, and file watcher tasks |
+| `src/supervisor/autostop.rs` | Autostop logic |
+| `src/supervisor/retry.rs` | Retry with backoff |
+| `src/supervisor/ipc_handlers.rs` | IPC request dispatch |
+| `src/ipc/` | Unix socket client and server, MessagePack protocol |
+| `src/pitchfork_toml.rs` | Config file parsing and merging |
+| `src/state_file.rs` | Persistent state management |
+| `src/daemon.rs` | Daemon struct and ID validation |

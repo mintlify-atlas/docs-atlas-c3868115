@@ -1,0 +1,115 @@
+---
+title: "Environment variables"
+description: "All environment variables that control pitchfork behavior. Environment variables override all file-based configuration."
+---
+
+Environment variables have the highest configuration priority and override values from all `pitchfork.toml` and `config.toml` files.
+
+<Note>
+  The supervisor reads environment variables at startup. Changes take effect only after restarting the supervisor with `pitchfork supervisor run --force`.
+</Note>
+
+## Settings environment variables
+
+Every setting in `pitchfork.toml` has a corresponding environment variable. See the [Settings Reference](/reference/settings) for full descriptions of each setting.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PITCHFORK_AUTOSTOP_DELAY` | `1m` | Delay before auto-stopping daemons when leaving a directory |
+| `PITCHFORK_INTERVAL` | `10s` | Supervisor background task refresh interval |
+| `PITCHFORK_LOG` | `info` | Console log level (`trace`, `debug`, `info`, `warn`, `error`) |
+| `PITCHFORK_LOG_FILE_LEVEL` | `info` | Log file verbosity level |
+| `PITCHFORK_MISE` | `false` | Wrap all daemon commands with `mise x --` globally |
+| `PITCHFORK_MISE_BIN` | _(auto-detected)_ | Explicit path to the `mise` binary |
+| `PITCHFORK_IPC_CONNECT_ATTEMPTS` | `5` | Number of connection retry attempts to the supervisor |
+| `PITCHFORK_IPC_CONNECT_MIN_DELAY` | `100ms` | Minimum delay between connection retries |
+| `PITCHFORK_IPC_CONNECT_MAX_DELAY` | `1s` | Maximum delay between connection retries |
+| `PITCHFORK_IPC_REQUEST_TIMEOUT` | `5s` | Default timeout for IPC requests |
+| `PITCHFORK_IPC_RATE_LIMIT` | `100` | Maximum IPC requests per second per connection |
+| `PITCHFORK_IPC_RATE_LIMIT_WINDOW` | `1s` | Rate limit sliding window duration |
+| `PITCHFORK_WEB_AUTO_START` | `false` | Automatically start web UI when supervisor starts |
+| `PITCHFORK_WEB_BIND_ADDRESS` | `127.0.0.1` | Web server bind address |
+| `PITCHFORK_WEB_BIND_PORT` | `3120` | Default web server port |
+| `PITCHFORK_WEB_PORT_ATTEMPTS` | `10` | Number of ports to try if the default is in use |
+| `PITCHFORK_WEB_LOG_LINES` | `100` | Initial number of log lines shown in the web UI |
+| `PITCHFORK_WEB_PATH` | _(none)_ | URL path prefix for the web UI |
+| `PITCHFORK_WEB_SSE_POLL_INTERVAL` | `500ms` | Server-Sent Events poll interval for log streaming |
+| `PITCHFORK_TUI_REFRESH_RATE` | `2s` | TUI daemon list refresh interval |
+| `PITCHFORK_TUI_TICK_RATE` | `100ms` | TUI event loop tick rate |
+| `PITCHFORK_TUI_STAT_HISTORY` | `60` | Number of stat samples to keep for TUI graphs |
+| `PITCHFORK_TUI_MESSAGE_DURATION` | `3s` | Duration to display status messages in the TUI |
+| `PITCHFORK_READY_CHECK_INTERVAL` | `500ms` | Interval between ready checks (HTTP, TCP, command) |
+| `PITCHFORK_FILE_WATCH_DEBOUNCE` | `1s` | File watch debounce duration |
+| `PITCHFORK_LOG_FLUSH_INTERVAL` | `500ms` | Daemon log buffer flush interval |
+| `PITCHFORK_STOP_TIMEOUT` | `5s` | Maximum time to wait for a daemon to stop gracefully |
+| `PITCHFORK_RESTART_DELAY` | `100ms` | Delay between stop and start during a restart |
+| `PITCHFORK_CRON_CHECK_INTERVAL` | `10s` | Interval for checking cron schedules |
+| `PITCHFORK_WATCH_INTERVAL` | `10s` | File watcher poll interval |
+| `PITCHFORK_HTTP_CLIENT_TIMEOUT` | `5s` | Timeout for HTTP ready checks |
+| `PITCHFORK_PORT_BUMP_ATTEMPTS` | `10` | Maximum port increment attempts when `auto_bump_port` is enabled |
+| `PITCHFORK_CONTAINER` | `false` | Enable container/PID 1 mode |
+| `PITCHFORK_CPU_VIOLATION_THRESHOLD` | `3` | Consecutive CPU-over-limit samples before killing a daemon |
+
+## Web UI port shortcut
+
+In addition to the persistent `PITCHFORK_WEB_BIND_PORT` setting above, there is a one-shot variable for enabling the web UI on a specific port for a single invocation:
+
+| Variable | Description |
+|----------|-------------|
+| `PITCHFORK_WEB_PORT` | Enables the web UI on the specified port for this invocation only |
+
+```bash
+# Enable web UI on port 19876 for this supervisor run only
+PITCHFORK_WEB_PORT=19876 pitchfork supervisor run --force
+```
+
+If the specified port is in use, pitchfork tries up to `web.port_attempts` consecutive ports.
+
+## Daemon process variables
+
+These variables are automatically set for every daemon process and its lifecycle hook commands. You do not configure them — pitchfork sets them for you.
+
+| Variable | Description |
+|----------|-------------|
+| `PITCHFORK_DAEMON_ID` | Fully-qualified daemon identifier in `namespace/name` format (e.g., `my-project/api`) |
+| `PITCHFORK_DAEMON_NAMESPACE` | The daemon's namespace component alone (e.g., `my-project`) |
+| `PITCHFORK_RETRY_COUNT` | Current retry attempt number: `0` on the initial run, `1` on the first retry, etc. |
+| `PITCHFORK_EXIT_CODE` | Exit code from the daemon process. Available in `on_fail`, `on_stop`, and `on_exit` hooks |
+| `PITCHFORK_EXIT_REASON` | Reason the daemon stopped. Available in `on_stop` and `on_exit` hooks |
+
+**`PITCHFORK_EXIT_REASON` values:**
+
+| Value | Meaning |
+|-------|---------|
+| `stop` | Explicitly stopped by pitchfork (`pitchfork stop`, `auto = ["stop"]`, or supervisor shutdown) |
+| `exit` | Process exited on its own with exit code `0` |
+| `fail` | Process exited with a non-zero exit code |
+
+### Example usage in hooks
+
+```bash
+# In a daemon script
+echo "I am daemon: $PITCHFORK_DAEMON_ID"
+
+if [ "$PITCHFORK_RETRY_COUNT" -gt 0 ]; then
+  echo "This is retry attempt $PITCHFORK_RETRY_COUNT"
+fi
+```
+
+```bash
+# In an on_exit hook
+if [ "$PITCHFORK_EXIT_REASON" = "fail" ]; then
+  echo "Daemon $PITCHFORK_DAEMON_ID crashed with code $PITCHFORK_EXIT_CODE"
+fi
+```
+
+## Example: debug setup
+
+Start the supervisor with debug logging and the web UI enabled:
+
+```bash
+PITCHFORK_LOG=debug PITCHFORK_WEB_PORT=19876 pitchfork supervisor run --force
+
+# View supervisor logs
+pitchfork logs pitchfork
+```

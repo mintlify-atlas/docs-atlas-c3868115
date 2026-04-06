@@ -1,0 +1,89 @@
+---
+title: "How it works"
+description: "A tour of the client-server architecture that powers Pitchfork."
+---
+
+Pitchfork is built around a persistent **supervisor** process that runs in the background and manages all your daemons. Your CLI commands are thin clients that talk to the supervisor over a Unix socket — they never manage processes directly.
+
+## The big picture
+
+```
+You → CLI → IPC (Unix socket) → Supervisor → Your daemons
+```
+
+| Layer | What it does |
+|-------|-------------|
+| **CLI** | Reads config files, resolves daemon IDs, sends requests to the supervisor |
+| **IPC** | Unix domain socket at `~/.local/state/pitchfork/ipc/main.sock`, serialized with MessagePack |
+| **Supervisor** | Spawns and monitors processes, handles retries, cron, autostop |
+| **Daemons** | Your actual background services (API server, database, worker, etc.) |
+
+## Supervisor auto-start
+
+You never need to start the supervisor manually. Whenever you run a Pitchfork command, the CLI checks whether the supervisor is already listening on the socket. If it is not, the CLI starts the supervisor in the background and then connects.
+
+<Note>
+The supervisor continues running between commands. It keeps your daemons alive even after the terminal session that started them is closed.
+</Note>
+
+## What happens when you run `pitchfork start`
+
+<Steps>
+  <Step title="Config is loaded">
+    The CLI reads all `pitchfork.toml` files in the config hierarchy — system, user, and project — and merges them in order.
+  </Step>
+  <Step title="Supervisor is contacted">
+    The CLI connects to the supervisor's Unix socket. If the supervisor is not running, it is started automatically in the background first.
+  </Step>
+  <Step title="Run request is sent">
+    The CLI sends a `Run` IPC request containing the resolved daemon configuration (command, ready check, retry policy, etc.).
+  </Step>
+  <Step title="Process is spawned">
+    The supervisor checks whether the daemon is already running. If not, it prepends `exec` to the command (eliminating the shell wrapper), creates a log file, and spawns the process.
+  </Step>
+  <Step title="Readiness is checked">
+    If a ready check is configured (`ready_http`, `ready_port`, `ready_output`, `ready_delay`, or `ready_cmd`), the supervisor waits until the check passes before reporting the daemon as ready.
+  </Step>
+  <Step title="CLI returns">
+    Once the daemon is running (or ready), the supervisor sends a response and the CLI exits. The daemon keeps running in the background.
+  </Step>
+</Steps>
+
+## Daemon lifecycle
+
+A daemon moves through well-defined states during its lifetime:
+
+| State | Meaning |
+|-------|---------|
+| `Waiting` | Process started; supervisor is waiting for a ready check to pass |
+| `Running` | Process is alive and ready |
+| `Stopping` | SIGTERM has been sent; supervisor is waiting for the process to exit |
+| `Stopped` | Process exited with code 0 |
+| `Errored` | Process exited with a non-zero exit code |
+
+When a daemon exits unexpectedly, the supervisor retries it up to the configured `retry` count before marking it `Errored`.
+
+## Config hierarchy
+
+Pitchfork merges configuration from multiple files. Later entries override earlier ones:
+
+| Priority | File | Namespace |
+|----------|------|-----------|
+| 1 (lowest) | `/etc/pitchfork/config.toml` | `global` |
+| 2 | `~/.config/pitchfork/config.toml` | `global` |
+| 3 | `.config/pitchfork.toml` (root → cwd) | project |
+| 4 | `.config/pitchfork.local.toml` (root → cwd) | project |
+| 5 | `pitchfork.toml` (root → cwd) | project |
+| 6 (highest) | `pitchfork.local.toml` (root → cwd) | project |
+
+Project configs are discovered by walking from the filesystem root down to your current directory, so parent directories can provide shared defaults.
+
+<Tip>
+Use `pitchfork.local.toml` for machine-specific overrides you do not want to commit to version control.
+</Tip>
+
+## Why this architecture?
+
+Splitting the CLI from the supervisor means your daemons stay running even when you close terminals, run commands from scripts, or switch directories. The supervisor is the single source of truth for process state, and all CLI commands simply read from or write to it.
+
+For a deeper technical dive, see [Architecture](/concepts/architecture).

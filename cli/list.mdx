@@ -1,0 +1,61 @@
+---
+title: "pitchfork list"
+description: "Display a table of all tracked daemons with their PID, status, and error information."
+---
+
+## Synopsis
+
+```bash
+pitchfork list [flags]
+pitchfork ls [flags]
+```
+
+**Alias**: `ls`
+
+## Description
+
+Displays a table of all daemons pitchfork knows about. This includes:
+
+- **Active daemons** — daemons that have been started and are currently running, stopping, or stopped.
+- **Available daemons** — daemons defined in config files that have not yet been started.
+
+Each row shows the daemon's name, PID (if running), status, disabled indicator, and any error message.
+
+## Flags
+
+<ParamField path="--hide-header" type="flag">
+  Omit the column header row from the output. Useful when parsing output in scripts.
+</ParamField>
+
+## Examples
+
+```bash
+# List all daemons
+pitchfork list
+
+# Using the alias
+pitchfork ls
+
+# Output without column headers (useful in scripts)
+pitchfork list --hide-header
+```
+
+### Example output
+
+```text
+Name    PID    Status     Error
+api     12345  running
+worker         available
+db             errored    exit code 127
+redis   98765  running    disabled
+```
+
+## Notes
+
+<Note>
+  The `available` status means the daemon is defined in `pitchfork.toml` but has not been started yet. Use `pitchfork start <name>` to start it.
+</Note>
+
+<Tip>
+  Use `pitchfork clean` to remove stopped and failed entries from the list without affecting running daemons.
+</Tip>

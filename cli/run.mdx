@@ -1,0 +1,106 @@
+---
+title: "pitchfork run"
+description: "Run a one-off command as a managed daemon without a pitchfork.toml configuration file."
+---
+
+## Synopsis
+
+```bash
+pitchfork run [flags] <name> -- <command> [args...]
+pitchfork r [flags] <name> -- <command> [args...]
+```
+
+**Alias**: `r`
+
+## Description
+
+Runs an arbitrary command as a managed daemon tracked by the pitchfork supervisor. Unlike `pitchfork start`, this command does not require a `pitchfork.toml` file. The daemon is identified by the name you provide and can be monitored with `pitchfork status`, `pitchfork logs`, and other commands.
+
+The command to execute must be provided after `--`.
+
+## Arguments
+
+<ParamField path="name" type="string" required>
+  A name to assign to the daemon. Used to identify it in `pitchfork list`, `pitchfork logs`, and other commands.
+</ParamField>
+
+<ParamField path="-- command" type="string[]" required>
+  The command and its arguments to run as a daemon. Must follow `--` on the command line.
+</ParamField>
+
+## Flags
+
+<ParamField path="--force" type="flag">
+  Stop the daemon if it is already running before starting it again. Short form: `-f`.
+</ParamField>
+
+<ParamField path="--retry" type="number" default="0">
+  Number of times to restart the daemon on a non-zero exit code. Set to `0` to disable retries.
+</ParamField>
+
+<ParamField path="--delay" type="number">
+  Number of seconds to wait before declaring the daemon ready. Defaults to 3 seconds. Short form: `-d`.
+</ParamField>
+
+<ParamField path="--output" type="string">
+  Wait until the daemon's output matches this regex pattern before declaring it ready. Short form: `-o`.
+</ParamField>
+
+<ParamField path="--http" type="string">
+  Wait until the given HTTP URL responds with a 2xx status code before declaring the daemon ready.
+</ParamField>
+
+<ParamField path="--port" type="number">
+  Wait until a TCP port is accepting connections before declaring the daemon ready.
+</ParamField>
+
+<ParamField path="--expected-port" type="number[]">
+  Ports the daemon is expected to bind to. Can be specified multiple times or as a comma-separated list.
+</ParamField>
+
+<ParamField path="--auto-bump-port" type="flag">
+  If the expected port is already in use, automatically find the next available port.
+</ParamField>
+
+<ParamField path="--cmd" type="string">
+  Run a shell command repeatedly until it exits with code 0, then declare the daemon ready.
+</ParamField>
+
+<ParamField path="--quiet" type="flag">
+  Suppress the startup log output printed after the daemon becomes ready. Short form: `-q`.
+</ParamField>
+
+## Examples
+
+```bash
+# Run npm as a daemon named 'api'
+pitchfork run api -- npm run dev
+
+# Force-restart 'api' if it is already running
+pitchfork run api -f -- npm run dev
+
+# Restart up to 3 times on failure
+pitchfork run api --retry 3 -- ./server
+
+# Wait 5 seconds for the ready check
+pitchfork run api -d 5 -- ./server
+
+# Wait for a log output pattern
+pitchfork run api -o 'Listening' -- ./server
+
+# Wait for an HTTP health check
+pitchfork run api --http http://localhost:8080/health -- ./server
+
+# Wait for a TCP port
+pitchfork run api --port 8080 -- ./server
+```
+
+## Notes
+
+<Note>
+  `pitchfork run` registers the daemon globally (not tied to any project config). The daemon appears in `pitchfork list` and can be managed with all standard pitchfork commands.
+</Note>
+
+<Tip>
+  Use `pitchfork start` for daemons defined in `pitchfork.toml`. Use `pitchfork run` for quick one-off commands or ad-hoc services that don't need a config entry.
+</Tip>

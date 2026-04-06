@@ -1,0 +1,84 @@
+---
+title: "CLI reference"
+description: "Complete reference for all pitchfork commands, flags, and arguments."
+---
+
+The `pitchfork` CLI manages background daemons from a `pitchfork.toml` file or on-the-fly. It communicates with a background supervisor process over a Unix socket, auto-starting the supervisor if it isn't already running.
+
+```bash
+pitchfork <command> [options] [arguments]
+pitchfork --version
+pitchfork --help
+```
+
+**Version**: 2.3.0
+
+## Commands
+
+<CardGroup cols={2}>
+  <Card title="start" icon="play" href="/cli/start">
+    Start one or more daemons defined in `pitchfork.toml`, waiting for each to be ready.
+  </Card>
+  <Card title="stop" icon="stop" href="/cli/stop">
+    Send a graceful stop signal to one or more running daemons.
+  </Card>
+  <Card title="restart" icon="rotate" href="/cli/restart">
+    Stop then start daemons, equivalent to `start --force`.
+  </Card>
+  <Card title="run" icon="circle-play" href="/cli/run">
+    Run a one-off command as a managed daemon without a config file.
+  </Card>
+  <Card title="list" icon="list" href="/cli/list">
+    Display a table of all tracked daemons and their statuses.
+  </Card>
+  <Card title="status" icon="circle-info" href="/cli/status">
+    Show detailed status for a single daemon.
+  </Card>
+  <Card title="logs" icon="file-lines" href="/cli/logs">
+    Display, filter, and follow log output from daemons.
+  </Card>
+  <Card title="tui" icon="display" href="/cli/tui">
+    Launch the interactive terminal dashboard.
+  </Card>
+  <Card title="activate" icon="bolt" href="/cli/activate">
+    Generate shell hook code for automatic daemon management on directory change.
+  </Card>
+  <Card title="boot" icon="power-off" href="/cli/boot">
+    Register or remove the pitchfork supervisor from system boot.
+  </Card>
+  <Card title="enable" icon="toggle-on" href="/cli/enable">
+    Re-enable a previously disabled daemon.
+  </Card>
+  <Card title="disable" icon="toggle-off" href="/cli/disable">
+    Prevent a daemon from starting or restarting.
+  </Card>
+  <Card title="clean" icon="broom" href="/cli/clean">
+    Remove stopped and failed daemon entries from the list.
+  </Card>
+  <Card title="wait" icon="hourglass" href="/cli/wait">
+    Block until a daemon stops, tailing its logs in real time.
+  </Card>
+  <Card title="config" icon="gear" href="/cli/config">
+    Manage and edit `pitchfork.toml` configuration files.
+  </Card>
+  <Card title="completion" icon="wand-magic-sparkles" href="/cli/completion">
+    Generate tab-completion scripts for bash, zsh, or fish.
+  </Card>
+</CardGroup>
+
+## Global usage
+
+```bash
+# Show version
+pitchfork --version
+
+# Show help
+pitchfork --help
+
+# Show help for a specific command
+pitchfork start --help
+```
+
+<Note>
+  The supervisor process starts automatically the first time you run any pitchfork command that requires it. You don't need to start it manually.
+</Note>

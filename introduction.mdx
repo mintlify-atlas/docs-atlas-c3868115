@@ -1,0 +1,66 @@
+---
+title: "Introduction"
+description: "Pitchfork is a CLI for managing background daemons with a focus on developer experience."
+---
+
+Pitchfork is a daemon manager built for developers. It handles the lifecycle of your background services — starting them once, waiting until they're ready, restarting them when they crash, and stopping them automatically when you leave your project directory.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Start once, use everywhere" icon="circle-check">
+    Pitchfork only starts a daemon if it's not already running — safe to call from any script or shell.
+  </Card>
+  <Card title="Auto start/stop" icon="arrows-rotate">
+    Shell hooks automatically start daemons when you `cd` into a project and stop them when you leave.
+  </Card>
+  <Card title="Ready checks" icon="heart-pulse">
+    Wait for a service to be truly ready via HTTP health check, port probe, output pattern, or a fixed delay.
+  </Card>
+  <Card title="Dependency ordering" icon="diagram-project">
+    Define dependencies between daemons and Pitchfork starts them in the correct order, in parallel where possible.
+  </Card>
+  <Card title="Restart on failure" icon="rotate">
+    Automatically restart daemons that crash, with configurable retry limits.
+  </Card>
+  <Card title="Cron scheduling" icon="clock">
+    Run recurring tasks on a cron schedule alongside your long-running services.
+  </Card>
+  <Card title="Project configuration" icon="file-code">
+    Define all your project's daemons in a single `pitchfork.toml` file at the project root.
+  </Card>
+  <Card title="Start on boot" icon="power-off">
+    Register daemons as system services that start automatically when your machine boots.
+  </Card>
+</CardGroup>
+
+## Use cases
+
+Pitchfork is designed for situations where you need background processes to stay out of your way:
+
+- **Development services** — Databases, API servers, and queue workers that need to run while you code.
+- **File synchronization** — Long-running `rsync` or `unison` processes that keep directories in sync.
+- **Background processes** — Any task you'd otherwise run with `mytask &` and then forget about.
+
+## How it works
+
+Pitchfork uses a client-server architecture. A lightweight supervisor process runs in the background and manages all your daemons. The `pitchfork` CLI communicates with the supervisor over a Unix socket. If the supervisor isn't running, the CLI starts it automatically.
+
+State is persisted to `~/.local/state/pitchfork/` so daemons survive terminal sessions. Logs are written to `~/.local/state/pitchfork/logs/`.
+
+## Get started
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install via mise, cargo, or a pre-built binary from GitHub Releases.
+  </Card>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Launch your first daemon and explore the core commands in under 5 minutes.
+  </Card>
+  <Card title="Your first project" icon="folder-open" href="/first-daemon">
+    Set up a `pitchfork.toml` with multiple daemons for a realistic dev environment.
+  </Card>
+  <Card title="CLI reference" icon="terminal" href="/cli/index">
+    Every command, subcommand, and flag with examples.
+  </Card>
+</CardGroup>

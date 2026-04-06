@@ -1,0 +1,171 @@
+---
+title: "mise integration"
+description: "Use mise with pitchfork to ensure the correct tool versions and environment variables are available to your daemons."
+---
+
+[mise](https://mise.jdx.dev) is a polyglot tool version manager that handles installing and
+activating tools (Node, Python, Go, etc.) and environment variables per directory.
+
+When pitchfork and mise are used together, mise takes care of the environment and pitchfork
+handles process lifecycle.
+
+## Why mise integration is needed
+
+When you open a terminal, your shell profile (`.zshrc`, `.bashrc`, etc.) runs and activates mise,
+putting the right tool versions on `PATH`. Daemons started at boot or via cron don't have that
+luxury — they run without an interactive shell, so mise hooks are never sourced and tools aren't
+available.
+
+The built-in `mise = true` option solves this by wrapping daemon commands with `mise x --`, which
+activates the correct tool versions and environment variables before your daemon runs.
+
+## Enable mise globally
+
+Add this to `~/.config/pitchfork/config.toml` to enable mise for all daemons:
+
+```toml
+[settings.general]
+mise = true
+```
+
+## Enable or disable mise per daemon
+
+Override the global setting for individual daemons in `pitchfork.toml`:
+
+```toml
+[daemons.api]
+run  = "node server.js"
+mise = true   # use mise for this daemon
+
+[daemons.simple]
+run  = "echo hello"
+mise = false  # skip mise even if globally enabled
+```
+
+The per-daemon `mise` setting takes precedence over `general.mise`. If neither is set, mise is
+disabled by default.
+
+## How it works
+
+When `mise = true` is set, pitchfork wraps the daemon command before executing it:
+
+```text
+# Without mise
+sh -c "exec node server.js"
+
+# With mise
+sh -c "exec /path/to/mise x -- node server.js"
+```
+
+`mise x --` reads your `mise.toml` or `.tool-versions` in the daemon's working directory and
+activates all tools and environment variables before running the command.
+
+## Custom mise binary path
+
+Pitchfork searches these locations automatically:
+
+- `~/.local/bin/mise`
+- `~/.cargo/bin/mise`
+- `/usr/local/bin/mise`
+- `/opt/homebrew/bin/mise`
+
+If mise is installed elsewhere, specify the path explicitly:
+
+```toml
+# ~/.config/pitchfork/config.toml
+[settings.general]
+mise     = true
+mise_bin = "/opt/custom/bin/mise"
+```
+
+## Using mise tasks as daemon commands
+
+You can use mise tasks directly as daemon run commands. This gives you full control over tool
+installation, environment variables, and task dependencies:
+
+<CodeGroup>
+
+```toml pitchfork.toml
+[daemons.docs]
+run = "mise run docs:dev"
+```
+
+```toml mise.toml
+[env]
+NODE_ENV = "development"
+
+[tools]
+node = "20"
+
+[tasks."docs:setup"]
+run = "npm install"
+
+[tasks."docs:dev"]
+run = "node docs/index.js"
+depends = ["docs:setup"]
+```
+
+</CodeGroup>
+
+When you run `pitchfork start docs`:
+
+1. Pitchfork calls `mise run docs:dev`.
+2. mise ensures Node 20 is installed.
+3. mise runs `docs:setup` (npm install) first.
+4. mise sets `NODE_ENV=development` and starts the server.
+5. Pitchfork monitors the process and handles restarts.
+
+## Example: full-stack app
+
+<CodeGroup>
+
+```toml pitchfork.toml
+[daemons.api]
+run        = "mise run api:dev"
+auto       = ["start", "stop"]
+ready_http = "http://localhost:3000/health"
+
+[daemons.frontend]
+run          = "mise run frontend:dev"
+auto         = ["start", "stop"]
+ready_output = "ready in"
+```
+
+```toml mise.toml
+[tools]
+node   = "20"
+python = "3.11"
+
+[env]
+DATABASE_URL = "postgres://localhost/myapp"
+
+[tasks."api:setup"]
+run = "pip install -r requirements.txt"
+
+[tasks."api:dev"]
+run     = "uvicorn main:app --reload"
+depends = ["api:setup"]
+
+[tasks."frontend:setup"]
+run = "npm install"
+
+[tasks."frontend:dev"]
+run     = "npm run dev"
+depends = ["frontend:setup"]
+```
+
+</CodeGroup>
+
+## Summary of settings
+
+| Setting | Scope | Description |
+|---------|-------|-------------|
+| `general.mise` | Global | Wrap all daemon commands with `mise x --`. |
+| `general.mise_bin` | Global | Explicit path to the mise binary. |
+| `daemons.<name>.mise` | Per-daemon | Override the global setting for one daemon. |
+
+<Tip>
+  `mise = true` is especially important for daemons that use `boot_start = true`. Without it,
+  tools installed via mise won't be on `PATH` at login time. See the
+  [start on boot guide](/guides/boot-start) for a complete example.
+</Tip>

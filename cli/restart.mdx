@@ -1,0 +1,80 @@
+---
+title: "pitchfork restart"
+description: "Stop then start one or more daemons, equivalent to running start --force."
+---
+
+## Synopsis
+
+```bash
+pitchfork restart [flags] [daemons...]
+```
+
+## Description
+
+Stops and then starts one or more daemons. This is equivalent to `pitchfork start --force` — the daemon is sent `SIGTERM`, and once it stops, it is started again from the `pitchfork.toml` configuration with full dependency resolution.
+
+You must provide at least one daemon ID or use `--all`.
+
+## Arguments
+
+<ParamField path="daemons" type="string[]">
+  One or more daemon IDs to restart.
+</ParamField>
+
+## Flags
+
+<ParamField path="--all" type="flag">
+  Restart all currently running daemons. Short form: `-a`.
+</ParamField>
+
+<ParamField path="--delay" type="number">
+  Number of seconds to wait before considering the daemon ready after it restarts. Defaults to 3 seconds.
+</ParamField>
+
+<ParamField path="--output" type="string">
+  Wait until the daemon's output matches this regex pattern before declaring it ready.
+</ParamField>
+
+<ParamField path="--http" type="string">
+  Wait until the given HTTP URL responds with a 2xx status code before declaring the daemon ready.
+</ParamField>
+
+<ParamField path="--port" type="number">
+  Wait until a TCP port is accepting connections before declaring the daemon ready.
+</ParamField>
+
+<ParamField path="--cmd" type="string">
+  Run a shell command repeatedly until it exits with code 0, then declare the daemon ready.
+</ParamField>
+
+<ParamField path="--quiet" type="flag">
+  Suppress the startup log output printed after the daemon becomes ready. Short form: `-q`.
+</ParamField>
+
+## Examples
+
+```bash
+# Restart a single daemon
+pitchfork restart api
+
+# Restart multiple daemons
+pitchfork restart api worker
+
+# Restart all running daemons
+pitchfork restart --all
+
+# Restart and wait 5 seconds for the ready check
+pitchfork restart api --delay 5
+
+# Restart and wait for an HTTP health check
+pitchfork restart api --http http://localhost:3000/health
+
+# Restart and wait for a port to open
+pitchfork restart api --port 8080
+```
+
+## Notes
+
+<Note>
+  `pitchfork restart api` and `pitchfork start --force api` are equivalent. Both stop the running daemon before starting it again.
+</Note>

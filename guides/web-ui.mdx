@@ -1,0 +1,111 @@
+---
+title: "Web UI"
+description: "Monitor and manage daemons from a browser with real-time log streaming and config editing."
+---
+
+Pitchfork includes a built-in web interface for monitoring and managing daemons from any browser.
+
+## Enable the web UI
+
+The web UI is disabled by default. There are several ways to start it:
+
+<Tabs>
+  <Tab title="Settings file (persistent)">
+    Add this to `~/.config/pitchfork/config.toml` to start the web UI automatically every time
+    the supervisor starts:
+
+    ```toml
+    [settings.web]
+    auto_start = true
+    bind_port  = 3120
+    ```
+
+    Then (re)start the supervisor in the background:
+
+    ```bash
+    pitchfork supervisor run --force
+    ```
+  </Tab>
+  <Tab title="Environment variable (one-off)">
+    ```bash
+    PITCHFORK_WEB_AUTO_START=true pitchfork supervisor run
+    ```
+  </Tab>
+  <Tab title="CLI flag">
+    ```bash
+    pitchfork supervisor run --web-port 3120
+    ```
+  </Tab>
+</Tabs>
+
+Once the web UI is running, open it in your browser:
+
+```
+http://127.0.0.1:3120
+```
+
+If the configured port is already in use, pitchfork automatically tries the next 10 ports (e.g.
+3120, 3121, … up to 3129).
+
+## Features
+
+### Dashboard
+
+The dashboard gives you an overview of every daemon:
+
+- Name and current status (running, stopped, failed)
+- Process ID (PID)
+- Error messages for failed daemons
+
+### Daemon management
+
+Control daemons directly from your browser:
+
+- **Start** — launch a stopped daemon
+- **Stop** — gracefully stop a running daemon
+- **Restart** — stop and start a daemon
+- **Enable / Disable** — control whether a daemon can be started
+
+### Live logs
+
+Real-time log streaming for each daemon:
+
+- Select a daemon to view its log output
+- Logs update automatically as new lines arrive
+- Scroll through historical log entries
+
+### Config editing
+
+Edit `pitchfork.toml` files directly in the browser:
+
+- TOML syntax validation
+- Save changes without leaving the UI
+
+## Settings reference
+
+Configure the web UI in your settings file:
+
+```toml
+# ~/.config/pitchfork/config.toml
+[settings.web]
+auto_start   = false        # start with supervisor (default: false)
+bind_address = "127.0.0.1"  # listen address (default: 127.0.0.1)
+bind_port    = 3120         # port (default: 3120)
+port_attempts = 10          # ports to try if default is taken (default: 10)
+log_lines    = 100          # initial log lines to show (default: 100)
+```
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `auto_start` | `false` | Start the web UI automatically when the supervisor starts. |
+| `bind_address` | `127.0.0.1` | IP address to listen on. |
+| `bind_port` | `3120` | Port for the web UI. |
+| `port_attempts` | `10` | Number of consecutive ports to try if `bind_port` is in use. |
+| `log_lines` | `100` | Initial number of log lines to load when opening a daemon's logs. |
+| `base_path` | `""` | URL path prefix when serving behind a reverse proxy (e.g. `"ps"` serves at `/ps/`). |
+
+<Warning>
+  Changing `bind_address` to `0.0.0.0` exposes the web UI on all network interfaces. The web UI
+  has no authentication, so anyone on your network can view and control your daemons. Only change
+  this on trusted networks.
+</Warning>

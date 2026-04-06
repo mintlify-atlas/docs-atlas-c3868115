@@ -1,0 +1,73 @@
+---
+title: "pitchfork completion"
+description: "Generate tab-completion scripts for bash, zsh, or fish shells."
+---
+
+## Synopsis
+
+```bash
+pitchfork completion <shell>
+```
+
+## Description
+
+Generates tab-completion scripts for your shell. Completions are generated using the [`usage`](https://usage.jdx.dev) CLI tool, which must be installed and available on your `$PATH`.
+
+Supported shells: `bash`, `zsh`, `fish`.
+
+Redirect the output to the appropriate location for your shell to enable completions.
+
+## Arguments
+
+<ParamField path="shell" type="string" required>
+  The shell to generate completions for. Must be one of: `bash`, `zsh`, `fish`.
+</ParamField>
+
+## Setup
+
+<Tabs>
+  <Tab title="bash">
+    ```bash
+    pitchfork completion bash > ~/.local/share/bash-completion/completions/pitchfork
+    ```
+  </Tab>
+  <Tab title="zsh">
+    ```bash
+    pitchfork completion zsh > ~/.zfunc/_pitchfork
+    ```
+
+    Make sure `~/.zfunc` is on your `$fpath`. Add the following to `~/.zshrc` if it isn't:
+
+    ```bash
+    fpath=(~/.zfunc $fpath)
+    autoload -Uz compinit && compinit
+    ```
+  </Tab>
+  <Tab title="fish">
+    ```fish
+    pitchfork completion fish > ~/.config/fish/completions/pitchfork.fish
+    ```
+  </Tab>
+</Tabs>
+
+## Examples
+
+```bash
+# Generate and install bash completions
+pitchfork completion bash > ~/.local/share/bash-completion/completions/pitchfork
+
+# Generate and install zsh completions
+pitchfork completion zsh > ~/.zfunc/_pitchfork
+
+# Generate and install fish completions
+pitchfork completion fish > ~/.config/fish/completions/pitchfork.fish
+
+# Inspect the generated script before installing
+pitchfork completion bash
+```
+
+## Notes
+
+<Note>
+  The `usage` CLI tool must be installed for `pitchfork completion` to work. Install it with `cargo install usage-cli` or via `mise use -g usage`.
+</Note>

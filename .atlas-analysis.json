@@ -1,0 +1,125 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Pitchfork",
+  "projectDescription": "A CLI for managing background daemons with a focus on developer experience — auto start/stop, ready checks, cron scheduling, and project-based configuration.",
+  "theme": "aspen",
+  "primaryColor": "#e23322",
+  "lightColor": "#2a100c",
+  "darkColor": "#f3d36f",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart",
+              "first-daemon"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/how-it-works",
+              "concepts/namespaces",
+              "concepts/architecture"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/shell-hook",
+              "guides/ready-checks",
+              "guides/auto-restart",
+              "guides/file-watching",
+              "guides/scheduling",
+              "guides/lifecycle-hooks",
+              "guides/boot-start",
+              "guides/logs",
+              "guides/tui",
+              "guides/web-ui",
+              "guides/mise-integration",
+              "guides/container-mode"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Configuration",
+            "pages": [
+              "reference/configuration",
+              "reference/settings",
+              "reference/environment-vars",
+              "reference/file-locations"
+            ]
+          },
+          {
+            "group": "CLI",
+            "pages": [
+              "cli/index",
+              "cli/start",
+              "cli/stop",
+              "cli/restart",
+              "cli/run",
+              "cli/list",
+              "cli/status",
+              "cli/logs",
+              "cli/tui",
+              "cli/activate",
+              "cli/boot",
+              "cli/enable",
+              "cli/disable",
+              "cli/clean",
+              "cli/wait",
+              "cli/config",
+              "cli/completion"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Start services once — only starts daemons if not already running",
+    "Auto start/stop via shell hooks when entering/leaving project directories",
+    "Multiple ready checks: delay, output regex, HTTP, TCP port, and shell command",
+    "Automatic restart on failure with configurable retry policies",
+    "Cron scheduling for recurring background tasks",
+    "Start on boot support for system-level daemons",
+    "Project-based configuration via pitchfork.toml",
+    "Dependency ordering with parallel startup",
+    "File watching for automatic daemon restarts on code changes",
+    "Terminal UI (TUI) with vim-style keybindings and fuzzy search",
+    "Web UI for browser-based daemon management",
+    "Lifecycle hooks for daemon events (ready, fail, retry, stop, exit)",
+    "Memory and CPU limits with automatic enforcement",
+    "Namespace support for managing multiple projects simultaneously",
+    "Container/PID1 mode for Docker deployments"
+  ],
+  "publicApiSurface": [
+    "pitchfork start [daemons...] --all",
+    "pitchfork stop [daemons...] --all",
+    "pitchfork restart [daemons...]",
+    "pitchfork run <name> -- <command>",
+    "pitchfork list",
+    "pitchfork status [daemon]",
+    "pitchfork logs <daemon> --tail",
+    "pitchfork tui",
+    "pitchfork activate <shell>",
+    "pitchfork boot install/uninstall",
+    "pitchfork enable <daemon>",
+    "pitchfork disable <daemon>",
+    "pitchfork clean",
+    "pitchfork wait <daemon>",
+    "pitchfork config get/set",
+    "pitchfork completion <shell>",
+    "pitchfork schema",
+    "pitchfork supervisor run/stop/status"
+  ]
+}

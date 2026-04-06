@@ -1,0 +1,55 @@
+---
+title: "pitchfork disable"
+description: "Prevent a daemon from being started manually or automatically until re-enabled."
+---
+
+## Synopsis
+
+```bash
+pitchfork disable <daemon>
+pitchfork d <daemon>
+```
+
+**Alias**: `d`
+
+## Description
+
+Disables a daemon to prevent it from being started manually or through automatic mechanisms such as the shell hook or `boot_start`. The daemon remains in the list with a `disabled` marker until you run `pitchfork enable` to restore it to normal operation.
+
+Disabling is useful for temporarily suspending a service without removing its configuration from `pitchfork.toml`.
+
+## Arguments
+
+<ParamField path="daemon" type="string" required>
+  The name of the daemon to disable, as defined in `pitchfork.toml`.
+</ParamField>
+
+## Examples
+
+```bash
+# Disable a daemon
+pitchfork disable api
+
+# Using the alias
+pitchfork d api
+
+# Verify the daemon is marked as disabled
+pitchfork list
+```
+
+### Example output from `pitchfork list`
+
+```text
+Name    PID    Status     Error
+api            stopped    disabled
+```
+
+## Notes
+
+<Note>
+  Disabling a daemon that is currently running does not stop it. Stop the daemon first with `pitchfork stop`, then disable it.
+</Note>
+
+<Tip>
+  Use `pitchfork enable` to restore a disabled daemon to its normal state.
+</Tip>

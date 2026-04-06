@@ -1,0 +1,39 @@
+---
+title: "pitchfork enable"
+description: "Re-enable a previously disabled daemon, allowing it to be started manually or automatically."
+---
+
+## Synopsis
+
+```bash
+pitchfork enable <daemon>
+pitchfork e <daemon>
+```
+
+**Alias**: `e`
+
+## Description
+
+Re-enables a daemon that was previously disabled with `pitchfork disable`. Once enabled, the daemon can be started manually with `pitchfork start` or automatically through the shell hook. Enabled is the default state for all daemons.
+
+## Arguments
+
+<ParamField path="daemon" type="string" required>
+  The name of the daemon to enable, as defined in `pitchfork.toml`.
+</ParamField>
+
+## Examples
+
+```bash
+# Enable a disabled daemon
+pitchfork enable api
+
+# Using the alias
+pitchfork e api
+```
+
+## Notes
+
+<Note>
+  Enabling a daemon does not start it. Use `pitchfork start <daemon>` after enabling to start it immediately.
+</Note>

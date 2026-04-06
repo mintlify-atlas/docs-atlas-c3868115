@@ -1,0 +1,154 @@
+---
+title: "File watching"
+description: "Automatically restart daemons when source files change."
+keywords: ["file watching", "hot reload", "watch", "glob", "live reload", "development"]
+---
+
+The `watch` option lets you specify glob patterns for files that should trigger a daemon restart when they change. This is useful in development when you want your server to reload automatically after editing source files.
+
+## Basic configuration
+
+```toml
+[daemons.api]
+run = "npm run dev"
+watch = ["src/**/*.ts", "package.json"]
+```
+
+Whenever a `.ts` file under `src/` or the `package.json` file changes, pitchfork automatically restarts the `api` daemon.
+
+## Glob pattern syntax
+
+Patterns follow standard glob syntax. They are resolved relative to the `pitchfork.toml` file that defines the daemon.
+
+| Pattern | Matches |
+|---------|---------|
+| `*.js` | All `.js` files in the project root |
+| `src/**/*.ts` | All `.ts` files in `src/` and its subdirectories |
+| `package.json` | A specific file |
+| `lib/**/*.py` | All `.py` files in `lib/` and its subdirectories |
+| `config/*.toml` | All `.toml` files in the `config/` directory |
+
+## How it works
+
+<Steps>
+  <Step title="Pattern registration">
+    When the supervisor starts, it scans all daemon configs for `watch` patterns and registers the relevant directories for recursive filesystem watching.
+  </Step>
+  <Step title="Change detection">
+    The `notify` crate receives filesystem events. Events are debounced for 1 second to avoid rapid restarts during batch saves or editor auto-saves that write multiple files in quick succession.
+  </Step>
+  <Step title="Pattern matching">
+    Changed files are matched against each daemon's glob patterns.
+  </Step>
+  <Step title="Restart">
+    Any running daemon with a matching pattern is automatically restarted. Stopped daemons are not affected.
+  </Step>
+</Steps>
+
+<Note>
+  Only running daemons are restarted. If a daemon is stopped, file changes will not start it.
+</Note>
+
+## Examples
+
+### TypeScript API server
+
+```toml
+[daemons.api]
+run = "npm run dev"
+watch = ["src/**/*.ts", "src/**/*.tsx", "package.json", "tsconfig.json"]
+ready_http = "http://localhost:3000/health"
+```
+
+### Python Flask app
+
+```toml
+[daemons.flask]
+run = "flask run --reload"
+watch = ["app/**/*.py", "templates/**/*.html", "requirements.txt"]
+ready_port = 5000
+```
+
+### Go service
+
+```toml
+[daemons.server]
+run = "go run ./cmd/server"
+watch = ["**/*.go", "go.mod", "go.sum"]
+ready_port = 8080
+```
+
+### Multi-service project
+
+```toml
+[daemons.postgres]
+run = "postgres -D /var/lib/pgsql/data"
+ready_port = 5432
+# No watch — database doesn't need hot reload
+
+[daemons.api]
+run = "npm run dev"
+depends = ["postgres"]
+watch = ["src/**/*.ts", "package.json"]
+ready_http = "http://localhost:3000/health"
+
+[daemons.worker]
+run = "npm run worker"
+depends = ["postgres"]
+watch = ["src/worker/**/*.ts", "package.json"]
+```
+
+## Combining with other features
+
+### With ready checks
+
+Add a ready check so pitchfork waits for the daemon to be fully up after each file-triggered restart:
+
+```toml
+[daemons.api]
+run = "npm run dev"
+watch = ["src/**/*.ts"]
+ready_http = "http://localhost:3000/health"
+```
+
+### With the shell hook
+
+Combine with `auto` for a fully automated development workflow:
+
+```toml
+[daemons.api]
+run = "npm run dev"
+watch = ["src/**/*.ts"]
+auto = ["start", "stop"]
+```
+
+### With retry
+
+If the daemon might fail during a restart (for example, while a build step is in progress), add `retry`:
+
+```toml
+[daemons.api]
+run = "npm run dev"
+watch = ["src/**/*.ts"]
+retry = 3
+```
+
+## Performance notes
+
+- **Debouncing:** Changes are debounced for 1 second. If you save multiple files in quick succession, only the final state triggers a restart.
+- **Directory watching:** Pitchfork watches the unique parent directories of your patterns recursively, not every individual file. This keeps the number of OS-level watch handles low.
+- **Specificity:** Use specific patterns like `src/**/*.ts` rather than `**/*` to avoid matching build artifacts in `node_modules`, `target`, or `.git`.
+
+## Troubleshooting
+
+**Files are not triggering a restart:**
+- Confirm the pattern matches your files (patterns are case-sensitive).
+- Make sure the daemon is running — use `pitchfork list` to check.
+- Check supervisor logs for watch registration messages.
+
+**Too many restarts:**
+- Tighten your glob patterns to exclude build output directories:
+
+  ```toml
+  watch = ["src/**/*.ts"]  # only src/, not node_modules or dist
+  ```

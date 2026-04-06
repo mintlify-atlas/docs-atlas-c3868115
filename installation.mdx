@@ -1,0 +1,101 @@
+---
+title: "Installation"
+description: "Install Pitchfork via mise, cargo, or a pre-built binary from GitHub Releases."
+---
+
+## Install Pitchfork
+
+<CodeGroup>
+
+```bash mise (recommended)
+mise use -g pitchfork
+```
+
+```bash cargo
+cargo install pitchfork-cli
+```
+
+</CodeGroup>
+
+**mise** is the recommended installation method. It manages the binary for you and makes upgrades straightforward. If you don't have mise installed, see the [mise documentation](https://mise.jdx.dev).
+
+**cargo** installs from [crates.io](https://crates.io/crates/pitchfork-cli). You need the Rust toolchain installed.
+
+**GitHub Releases** — Download a pre-built binary for your platform directly from the [GitHub Releases page](https://github.com/jdx/pitchfork/releases). Extract the archive and place the `pitchfork` binary somewhere on your `PATH`.
+
+## Verify installation
+
+```bash
+pitchfork --version
+```
+
+You should see output like:
+
+```
+pitchfork 2.3.0
+```
+
+## Shell completion
+
+Pitchfork provides tab completion for bash, zsh, and fish. Completion requires the [`usage`](https://usage.jdx.dev) CLI to be installed.
+
+<Steps>
+  <Step title="Install the usage CLI">
+    ```bash
+    mise use -g usage
+    ```
+  </Step>
+  <Step title="Generate and install the completion script">
+    Choose the instructions for your shell:
+
+    **Bash**
+    ```bash
+    mkdir -p ~/.local/share/bash-completion/completions
+    pitchfork completion bash > ~/.local/share/bash-completion/completions/pitchfork
+    ```
+
+    **Zsh**
+    ```bash
+    mkdir -p ~/.zfunc
+    pitchfork completion zsh > ~/.zfunc/_pitchfork
+    ```
+    Then add the following line to your `~/.zshrc` if it isn't already there:
+    ```bash
+    fpath=(~/.zfunc $fpath)
+    ```
+
+    **Fish**
+    ```bash
+    pitchfork completion fish > ~/.config/fish/completions/pitchfork.fish
+    ```
+  </Step>
+  <Step title="Reload your shell">
+    Open a new terminal, or reload your shell configuration:
+
+    ```bash
+    # bash
+    source ~/.bashrc
+
+    # zsh
+    source ~/.zshrc
+
+    # fish
+    source ~/.config/fish/config.fish
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  Completion scripts are generated at install time. Re-run the generation command after upgrading Pitchfork to pick up any new commands or flags.
+</Note>
+
+## What's next
+
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Run your first daemon and learn the core commands.
+  </Card>
+  <Card title="Your first project" icon="folder-open" href="/first-daemon">
+    Set up a `pitchfork.toml` with multiple daemons.
+  </Card>
+</CardGroup>

@@ -1,0 +1,131 @@
+---
+title: "Terminal UI (TUI)"
+description: "Monitor and manage daemons from an interactive terminal dashboard with vim-style keybindings."
+---
+
+Pitchfork includes a full-featured terminal UI for monitoring and managing daemons without leaving
+your terminal.
+
+## Launch the TUI
+
+```bash
+pitchfork tui
+```
+
+The TUI connects to the supervisor automatically, starting it if it isn't already running.
+
+## Features
+
+### Dashboard view
+
+The main dashboard shows all your daemons at a glance:
+
+- Live status with color-coded states (running, stopped, failed)
+- CPU and memory usage per daemon
+- Fuzzy search to filter the list
+- Multi-select for batch operations
+- Sortable columns
+
+### Log viewer
+
+Select a daemon and press `l` or `Enter` to open its log viewer:
+
+- Real-time log streaming with auto-scroll (follow mode)
+- Search within logs
+- Expandable full-screen view
+- Vim-style navigation
+
+### Config editor
+
+Press `n` to create a new daemon or `E` to edit an existing one:
+
+- Form-based interface for all daemon options
+- Checkbox and dropdown fields for boolean/enum settings
+- Validation for required fields and formats
+- `Ctrl+s` to save, `D` to delete (in edit mode)
+
+## Keybindings
+
+### Dashboard
+
+| Key | Action |
+|-----|--------|
+| `j` / `↓` | Move down |
+| `k` / `↑` | Move up |
+| `l` / `Enter` | View logs |
+| `i` | View details |
+| `s` | Start daemon |
+| `x` | Stop daemon (with confirmation) |
+| `r` | Restart daemon |
+| `e` | Enable daemon |
+| `d` | Disable daemon (with confirmation) |
+| `/` | Search/filter daemons |
+| `Space` | Toggle selection |
+| `Ctrl+a` | Select all visible |
+| `c` | Clear selection |
+| `a` | Toggle showing available daemons |
+| `S` | Cycle sort column |
+| `o` | Toggle sort order |
+| `R` | Refresh |
+| `n` | Create new daemon |
+| `E` | Edit selected daemon config |
+| `?` | Show help |
+| `q` / `Esc` | Quit |
+
+### Log viewer
+
+| Key | Action |
+|-----|--------|
+| `j` / `↓` | Scroll down |
+| `k` / `↑` | Scroll up |
+| `Ctrl+d` | Page down |
+| `Ctrl+u` | Page up |
+| `g` | Jump to top |
+| `G` | Jump to bottom |
+| `f` | Toggle follow mode |
+| `e` | Toggle expanded view |
+| `/` | Search in logs |
+| `n` | Next search match |
+| `N` | Previous search match |
+| `q` / `Esc` | Back to dashboard |
+
+### Config editor
+
+| Key | Action |
+|-----|--------|
+| `Tab` / `j` / `↓` | Next field |
+| `Shift+Tab` / `k` / `↑` | Previous field |
+| `Enter` | Edit text field |
+| `Space` | Toggle checkbox / cycle option |
+| `Ctrl+s` | Save configuration |
+| `D` | Delete daemon (edit mode only) |
+| `q` / `Esc` | Cancel (prompts if there are unsaved changes) |
+
+## Multi-select operations
+
+Select multiple daemons with `Space`, then press `s`, `x`, `r`, `e`, or `d` to run that
+operation on all selected daemons at once. Use `Ctrl+a` to select everything visible or `c` to
+clear the selection.
+
+## Settings
+
+Adjust TUI behavior in your config file:
+
+```toml
+# ~/.config/pitchfork/config.toml
+[settings.tui]
+refresh_rate = "2s"   # How often the daemon list updates (default: 2s)
+tick_rate   = "100ms" # Event loop / keyboard polling rate (default: 100ms)
+```
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `refresh_rate` | `2s` | How often the daemon list and status are refreshed. Lower values are more responsive but use more CPU. |
+| `tick_rate` | `100ms` | How often the TUI checks for keyboard input and other events. |
+| `stat_history` | `60` | Number of CPU/memory samples to keep for graphs. At the default 2 s refresh rate, 60 samples ≈ 2 minutes of history. |
+| `message_duration` | `3s` | How long status messages (e.g. "Daemon started") remain visible before clearing. |
+
+<Tip>
+  If you have many daemons and notice the TUI using extra CPU, try increasing `refresh_rate` to
+  `"5s"` or `"10s"`.
+</Tip>

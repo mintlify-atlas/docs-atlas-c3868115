@@ -1,0 +1,175 @@
+---
+title: "Namespaces"
+description: "How Pitchfork keeps daemons from different projects from colliding."
+---
+
+When you work across multiple projects, it is common for each one to define daemons with the same name — `api`, `worker`, `db`. Namespaces let Pitchfork manage all of them at the same time without ambiguity.
+
+## The problem namespaces solve
+
+Imagine two projects, each with a `pitchfork.toml` that defines an `api` daemon:
+
+```
+~/projects/
+├── frontend/
+│   └── pitchfork.toml    # [daemons.api]
+└── backend/
+    └── pitchfork.toml    # [daemons.api]
+```
+
+Without namespacing these would conflict. Pitchfork solves this by automatically qualifying every daemon ID with a **namespace** derived from its config file location.
+
+## Daemon ID formats
+
+Every daemon has two forms of ID:
+
+| Format | Example | When to use |
+|--------|---------|-------------|
+| Short ID | `api` | Inside the project directory |
+| Qualified ID | `frontend/api` | From anywhere; unambiguous |
+
+## Namespace derivation rules
+
+| Config file location | Namespace used |
+|----------------------|----------------|
+| `/etc/pitchfork/config.toml` | `global` |
+| `~/.config/pitchfork/config.toml` | `global` |
+| Project config with `namespace = "..."` set | The value you specified |
+| Project config without `namespace` | Parent directory name of the config file |
+
+If the derived directory name is invalid (contains `--`, spaces, or non-ASCII characters), Pitchfork fails with a clear error and prompts you to set `namespace` explicitly:
+
+```toml
+# pitchfork.toml
+namespace = "my-project"
+
+[daemons.api]
+run = "npm run dev"
+```
+
+## Using short IDs
+
+When you are inside a project directory, you can omit the namespace:
+
+```bash
+cd ~/projects/frontend
+pitchfork start api        # starts frontend/api
+pitchfork status api       # shows status of frontend/api
+pitchfork logs api         # streams logs for frontend/api
+```
+
+Short ID resolution order:
+
+1. Prefer a daemon in the current directory's namespace.
+2. If not found locally, use a unique match from the merged config.
+3. If `global/<id>` exists in the merged config, use it.
+4. If no match is found, return a not-found error.
+5. If multiple namespaces match, return an ambiguity error and require the qualified form.
+
+## Using qualified IDs
+
+From any directory, use the `namespace/name` form:
+
+```bash
+# From anywhere on the filesystem
+pitchfork start frontend/api
+pitchfork status backend/api
+pitchfork logs frontend/api
+pitchfork stop backend/api
+```
+
+Qualified IDs are parsed directly and work even when there is no `pitchfork.toml` in the current directory.
+
+## The `global` namespace
+
+Daemons defined in `~/.config/pitchfork/config.toml` or `/etc/pitchfork/config.toml` belong to the `global` namespace. These are typically long-lived services like databases that are not tied to a specific project:
+
+```toml
+# ~/.config/pitchfork/config.toml
+
+[daemons.postgres]
+run = "postgres -D ~/.local/share/postgres/data"
+ready_port = 5432
+```
+
+```bash
+pitchfork start global/postgres
+pitchfork logs global/redis
+```
+
+## Display behavior
+
+Pitchfork hides namespaces in output when they are unambiguous, and shows them when they are needed:
+
+<Tabs>
+  <Tab title="No conflict">
+    When only one daemon is named `api`:
+
+    ```
+    $ pitchfork list
+    api    12345  running
+    ```
+  </Tab>
+  <Tab title="Conflict">
+    When multiple daemons share the same short name:
+
+    ```
+    $ pitchfork list
+    frontend/api  12345  running
+    backend/api   12346  running
+    ```
+  </Tab>
+</Tabs>
+
+## Naming rules
+
+| Rule | Valid | Invalid |
+|------|-------|---------|
+| No double dashes | `my-app` | `my--app` |
+| No slashes in short ID | `api` | `api/v2` |
+| Single slash for qualified ID | `project/api` | `a/b/c` |
+| No spaces | `my_app` | `my app` |
+| No parent references | `myapp` | `../etc` |
+| ASCII only | `myapp123` | `myäpp` |
+
+The `--` sequence is reserved for internal path encoding — Pitchfork converts `namespace/daemon` to `namespace--daemon` when constructing filesystem paths (log directories, state entries). This conversion is transparent: you always use `/` in commands.
+
+## Path encoding
+
+| Daemon ID | Log directory | Log file |
+|-----------|--------------|----------|
+| `frontend/api` | `logs/frontend--api/` | `frontend--api.log` |
+| `my-project/web-server` | `logs/my-project--web-server/` | `my-project--web-server.log` |
+| `global/postgres` | `logs/global--postgres/` | `global--postgres.log` |
+
+## Examples
+
+### Managing multiple projects
+
+```bash
+# Start services in two separate projects
+cd ~/projects/frontend && pitchfork start api
+cd ~/projects/backend && pitchfork start api
+
+# See all running daemons with qualified names
+pitchfork list
+# frontend/api  12345  running
+# backend/api   12346  running
+
+# Stream logs for one specific project
+pitchfork logs frontend/api
+
+# Stop from anywhere
+pitchfork stop backend/api
+```
+
+### Working within a single project
+
+```bash
+cd ~/projects/frontend
+
+# Short IDs resolve to this project's daemons
+pitchfork start api
+pitchfork logs api
+pitchfork stop api
+```

@@ -1,0 +1,438 @@
+---
+title: "Configuration reference"
+description: "Complete reference for pitchfork.toml — daemon definitions, naming rules, namespace derivation, and all configuration options."
+---
+
+## Configuration hierarchy
+
+Pitchfork loads configuration files in precedence order. Later files override earlier ones:
+
+| Priority | File | Namespace |
+|----------|------|-----------|
+| 1 (lowest) | `/etc/pitchfork/config.toml` | `global` |
+| 2 | `~/.config/pitchfork/config.toml` | `global` |
+| 3 | `.config/pitchfork.toml` (project `.config/` dir) | derived from project dir |
+| 4 | `.config/pitchfork.local.toml` (project `.config/` dir) | derived from project dir |
+| 5 | `pitchfork.toml` (project root) | derived from project dir |
+| 6 (highest) | `pitchfork.local.toml` (project root) | derived from project dir |
+
+Project configs are searched from the filesystem root up to the current directory, so configs in parent directories apply to all subdirectories. Within each directory, the precedence from lowest to highest is:
+
+1. `.config/pitchfork.toml`
+2. `.config/pitchfork.local.toml`
+3. `pitchfork.toml`
+4. `pitchfork.local.toml`
+
+<Tip>
+  Add `pitchfork.local.toml` to your `.gitignore`. It is designed for local overrides that should not be committed to version control.
+</Tip>
+
+## JSON Schema
+
+A JSON Schema is available for editor autocompletion and validation.
+
+**URL:** `https://pitchfork.jdx.dev/schema.json`
+
+<Tabs>
+  <Tab title="VS Code">
+    Install the [Even Better TOML](https://marketplace.visualstudio.com/items?itemName=tamasfe.even-better-toml) extension, then add the schema comment at the top of your config file:
+
+    ```toml pitchfork.toml
+    #:schema https://pitchfork.jdx.dev/schema.json
+
+    [daemons.api]
+    run = "npm run server"
+    ```
+  </Tab>
+  <Tab title="JetBrains IDEs">
+    Go to **Settings → Languages & Frameworks → Schemas and DTDs → JSON Schema Mappings** and add `https://pitchfork.jdx.dev/schema.json` mapped to `pitchfork.toml`.
+  </Tab>
+</Tabs>
+
+## File format
+
+Configuration files use TOML format. The top-level structure is:
+
+```toml pitchfork.toml
+namespace = "my-project"   # optional — overrides derived namespace for this file
+
+[daemons.<daemon-name>]
+run = "command to execute"
+# ... additional options
+```
+
+### Daemon naming rules
+
+Daemon names must satisfy all of the following rules:
+
+| Rule | Valid | Invalid |
+|------|-------|---------|
+| No double dashes | `my-app` | `my--app` |
+| No slashes | `api` | `api/v2` |
+| No spaces | `my_app` | `my app` |
+| No parent references | `myapp` | `..` or `foo..bar` |
+| ASCII only | `myapp123` | `myäpp` |
+
+The `--` sequence is reserved for internal namespace encoding. See the [Namespaces](/concepts/namespaces) concept page for details.
+
+### Namespace derivation
+
+The namespace assigned to daemons in a config file is determined as follows:
+
+- **Global config files** (`/etc/pitchfork/config.toml`, `~/.config/pitchfork/config.toml`) always use namespace `global`.
+- **Project config files** use the top-level `namespace = "..."` field if set; otherwise the parent directory name is used.
+- For `.config/pitchfork.toml` and `.config/pitchfork.local.toml`, the namespace derives from the `.config` directory's parent, not from `.config` itself.
+- If the derived directory name is invalid (contains `--`, spaces, non-ASCII characters, etc.) you must set a top-level `namespace`.
+- `pitchfork.local.toml` shares the namespace of its sibling `pitchfork.toml`. If both declare `namespace`, the values must match.
+
+```toml pitchfork.toml
+# Explicitly override the namespace for all daemons in this file
+namespace = "frontend"
+
+[daemons.api]
+run = "npm run dev"
+```
+
+## Daemon options
+
+### `run`
+
+<ParamField path="run" type="string" required>
+  The shell command to execute for this daemon. Prepend with `exec` to avoid an extra shell process:
+
+  ```toml
+  [daemons.api]
+  run = "exec node server.js"
+  ```
+</ParamField>
+
+### `dir`
+
+<ParamField path="dir" type="string">
+  Working directory for the daemon process. Relative paths are resolved from the location of the `pitchfork.toml` file. When not set, defaults to the directory containing `pitchfork.toml`.
+
+  ```toml
+  # Relative — resolved from pitchfork.toml location
+  [daemons.frontend]
+  run = "npm run dev"
+  dir = "frontend"
+
+  # Absolute
+  [daemons.api]
+  run = "npm run server"
+  dir = "/opt/myapp/api"
+  ```
+</ParamField>
+
+### `env`
+
+<ParamField path="env" type="object">
+  Environment variables to set for the daemon process. Values must be strings.
+
+  ```toml
+  # Inline table
+  [daemons.api]
+  run = "npm run server"
+  env = { NODE_ENV = "development", PORT = "3000" }
+
+  # Section syntax (for many variables)
+  [daemons.worker.env]
+  DATABASE_URL = "postgres://localhost/mydb"
+  REDIS_URL = "redis://localhost:6379"
+  LOG_LEVEL = "debug"
+  ```
+</ParamField>
+
+### `retry`
+
+<ParamField path="retry" type="number | boolean" default="0">
+  Number of times to retry the daemon after failure, or `true` for infinite retries.
+
+  - A number (e.g., `3`) retries that many times.
+  - `true` retries indefinitely.
+  - `false` or `0` disables retries.
+
+  ```toml
+  [daemons.api]
+  run = "npm run server"
+  retry = 3       # retry up to 3 times
+
+  [daemons.critical]
+  run = "npm run worker"
+  retry = true    # retry forever
+  ```
+</ParamField>
+
+### `auto`
+
+<ParamField path="auto" type="string[]">
+  Automatic start/stop behavior triggered by shell hook directory changes. Accepts an array containing `"start"`, `"stop"`, or both.
+
+  - `"start"` — start the daemon automatically when you enter the project directory.
+  - `"stop"` — stop the daemon automatically when you leave the project directory (respects `settings.general.autostop_delay`).
+
+  ```toml
+  [daemons.api]
+  run = "npm run server"
+  auto = ["start", "stop"]
+  ```
+</ParamField>
+
+### `ready_delay`
+
+<ParamField path="ready_delay" type="number" default="3">
+  Number of seconds to wait after the process starts before marking it as ready. Use this as a simple fallback when no other readiness check is appropriate.
+
+  ```toml
+  [daemons.api]
+  run = "npm run server"
+  ready_delay = 5
+  ```
+</ParamField>
+
+### `ready_output`
+
+<ParamField path="ready_output" type="string">
+  A regex pattern to match against the daemon's stdout or stderr. The daemon is marked ready when a line matching the pattern is detected.
+
+  ```toml
+  [daemons.postgres]
+  run = "postgres -D /var/lib/pgsql/data"
+  ready_output = "ready to accept connections"
+  ```
+</ParamField>
+
+### `ready_http`
+
+<ParamField path="ready_http" type="string">
+  An HTTP URL to poll for readiness. The daemon is marked ready when the endpoint returns a 2xx response.
+
+  ```toml
+  [daemons.api]
+  run = "npm run server"
+  ready_http = "http://localhost:3000/health"
+  ```
+</ParamField>
+
+### `ready_port`
+
+<ParamField path="ready_port" type="number">
+  A TCP port to check for readiness. The daemon is marked ready when a connection to this port succeeds.
+
+  ```toml
+  [daemons.api]
+  run = "npm run server"
+  ready_port = 3000
+  ```
+</ParamField>
+
+### `ready_cmd`
+
+<ParamField path="ready_cmd" type="string">
+  A shell command to run periodically. The daemon is marked ready when the command exits with code `0`.
+
+  ```toml
+  [daemons.postgres]
+  run = "postgres -D /var/lib/pgsql/data"
+  ready_cmd = "pg_isready -h localhost"
+
+  [daemons.redis]
+  run = "redis-server"
+  ready_cmd = "redis-cli ping"
+  ```
+</ParamField>
+
+### `depends`
+
+<ParamField path="depends" type="string[]">
+  List of daemon names that must be started and ready before this daemon starts. Use short names for daemons in the same namespace, or qualified `namespace/name` IDs for cross-namespace dependencies.
+
+  ```toml
+  [daemons.api]
+  run = "npm run server"
+  depends = ["postgres", "redis"]
+  ```
+
+  **Dependency behavior:**
+
+  - Running `pitchfork start api` automatically starts all dependencies first.
+  - Transitive dependencies are resolved (if `postgres` depends on `storage`, that starts too).
+  - Dependencies at the same level start in parallel.
+  - Already-running dependencies are skipped, not restarted.
+  - Circular dependencies are detected and reported as errors.
+  - Using `-f` only restarts the explicitly requested daemon, not its dependencies.
+</ParamField>
+
+### `watch`
+
+<ParamField path="watch" type="string[]">
+  Glob patterns for files to watch. When a matching file changes, the daemon is automatically restarted. Patterns are resolved relative to the `pitchfork.toml` file. Only running daemons are restarted.
+
+  ```toml
+  [daemons.api]
+  run = "npm run dev"
+  watch = ["src/**/*.ts", "package.json"]
+  ```
+
+  Changes are debounced (see `settings.supervisor.file_watch_debounce`) to avoid rapid restarts during bulk file operations like builds or checkouts.
+</ParamField>
+
+### `boot_start`
+
+<ParamField path="boot_start" type="boolean" default="false">
+  Start this daemon automatically when the system boots (via the platform's native service manager). Set to `true` for daemons that should always be running, such as a shared database.
+
+  ```toml
+  [daemons.postgres]
+  run = "postgres -D /var/lib/pgsql/data"
+  boot_start = true
+  ```
+</ParamField>
+
+### `hooks`
+
+<ParamField path="hooks" type="object">
+  Lifecycle hooks that run shell commands in response to daemon events. Hooks are fire-and-forget — they run in the background and do not block the daemon.
+
+  ```toml
+  [daemons.api.hooks]
+  on_ready = "curl -X POST https://alerts.example.com/ready"
+  on_fail   = "./scripts/cleanup.sh"
+  on_retry  = "echo 'retrying...'"
+  on_stop   = "./scripts/notify-stop.sh"
+  on_exit   = "./scripts/record-exit.sh"
+  ```
+
+  | Hook | When it runs |
+  |------|-------------|
+  | `on_ready` | When the daemon passes its readiness check |
+  | `on_fail` | When the daemon fails and all retries are exhausted |
+  | `on_retry` | Before each retry attempt |
+  | `on_stop` | When the daemon is explicitly stopped by pitchfork |
+  | `on_exit` | On any termination: clean exit, crash, or stop (also fires during supervisor shutdown) |
+
+  Hook commands receive these environment variables: `PITCHFORK_DAEMON_ID`, `PITCHFORK_DAEMON_NAMESPACE`, `PITCHFORK_RETRY_COUNT`, `PITCHFORK_EXIT_CODE`, and (for `on_stop`/`on_exit`) `PITCHFORK_EXIT_REASON`. See [Lifecycle Hooks](/guides/lifecycle-hooks) for details.
+</ParamField>
+
+### `cron`
+
+<ParamField path="cron" type="object">
+  Cron scheduling configuration for running the daemon on a schedule.
+
+  ```toml
+  [daemons.backup]
+  run = "./backup.sh"
+  cron = { schedule = "0 0 2 * * *", retrigger = "finish" }
+  ```
+
+  | Field | Type | Description |
+  |-------|------|-------------|
+  | `schedule` | string | Cron expression with 6 fields: second, minute, hour, day, month, weekday |
+  | `retrigger` | string | What to do when the schedule fires while a previous run is active |
+
+  **`retrigger` values:**
+
+  | Value | Behavior |
+  |-------|---------|
+  | `"finish"` (default) | Skip if previous run has not finished |
+  | `"always"` | Always retrigger, stopping the previous run if still active |
+  | `"success"` | Only retrigger if the previous run succeeded |
+  | `"fail"` | Only retrigger if the previous run failed |
+</ParamField>
+
+### `mise`
+
+<ParamField path="mise" type="boolean">
+  When `true`, wraps this daemon's command with `mise x --` so that [mise](https://mise.jdx.dev) activates the correct tool versions, PATH entries, and environment variables before the daemon starts. When not set, falls back to the global `settings.general.mise` value.
+
+  ```toml
+  [daemons.api]
+  run = "node server.js"
+  mise = true
+  ```
+
+  This is especially useful for daemons running via `pitchfork boot` (login daemon mode) where the interactive shell profile has not been sourced. See [mise Integration](/guides/mise-integration) for details.
+</ParamField>
+
+### `memory_limit`
+
+<ParamField path="memory_limit" type="string">
+  Maximum physical memory (RSS) for the daemon process. Accepts human-readable byte sizes. The supervisor monitors RSS at each interval tick and kills the process group if the limit is exceeded.
+
+  ```toml
+  [daemons.worker]
+  run = "python worker.py"
+  memory_limit = "512MB"
+
+  [daemons.api]
+  run = "node server.js"
+  memory_limit = "2GiB"
+  ```
+
+  **Supported formats:** `"50MB"`, `"512MB"`, `"1GiB"`, `"256KiB"`. Both SI (MB, GB) and binary (MiB, GiB) units are accepted.
+
+  When the limit is exceeded, the process group is sent `SIGTERM` (then `SIGKILL` if unresponsive). The daemon is marked as `Errored`, so `retry` applies. For multi-process daemons (e.g. gunicorn, nginx workers), RSS is aggregated across the root process and all descendants.
+</ParamField>
+
+### `cpu_limit`
+
+<ParamField path="cpu_limit" type="number">
+  Maximum CPU usage as a percentage of one CPU core. The supervisor monitors CPU at each interval tick. To avoid killing on transient spikes, the process is only killed after `settings.supervisor.cpu_violation_threshold` (default: `3`) consecutive samples exceed the limit.
+
+  ```toml
+  [daemons.worker]
+  run = "python compute.py"
+  cpu_limit = 80     # 80% of one core
+
+  [daemons.batch]
+  run = "./run-batch.sh"
+  cpu_limit = 200    # up to 2 full cores (valid on multi-core systems)
+  ```
+
+  When the threshold is reached, the process group is sent `SIGTERM` (then `SIGKILL` if unresponsive). The daemon is marked as `Errored`, so `retry` applies. CPU usage is measured as a percentage of one core; for multi-process daemons, usage is aggregated across all descendants.
+</ParamField>
+
+## Complete example
+
+```toml pitchfork.toml
+# Database — starts on boot, shared across the project
+[daemons.postgres]
+run = "postgres -D /var/lib/pgsql/data"
+ready_output = "ready to accept connections"
+boot_start = true
+retry = 3
+
+# Cache
+[daemons.redis]
+run = "redis-server"
+ready_output = "Ready to accept connections"
+
+# API server — depends on database and cache, hot reloads on changes
+[daemons.api]
+run = "npm run server"
+dir = "api"
+depends = ["postgres", "redis"]
+watch = ["src/**/*.ts", "package.json"]
+ready_http = "http://localhost:3000/health"
+auto = ["start", "stop"]
+retry = 5
+env = { NODE_ENV = "development", PORT = "3000" }
+memory_limit = "2GiB"
+cpu_limit = 200
+
+[daemons.api.hooks]
+on_ready = "curl -X POST https://alerts.example.com/ready"
+on_fail  = "./scripts/alert-failure.sh"
+
+# Frontend dev server in a subdirectory
+[daemons.frontend]
+run = "npm run dev"
+dir = "frontend"
+env = { PORT = "5173" }
+auto = ["start", "stop"]
+
+# Nightly backup via cron
+[daemons.backup]
+run = "./scripts/backup.sh"
+cron = { schedule = "0 0 2 * * *", retrigger = "finish" }
+```

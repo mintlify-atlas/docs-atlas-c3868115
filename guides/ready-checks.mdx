@@ -1,0 +1,206 @@
+---
+title: "Ready checks"
+description: "Configure how pitchfork determines when a daemon is ready to accept requests."
+keywords: ["ready checks", "health check", "readiness", "port check", "HTTP check", "output check"]
+---
+
+When you run `pitchfork start` or `pitchfork run`, the command waits until the daemon is "ready" before returning. This ensures dependent processes don't start before their dependencies are actually available — for example, your API server won't start until its database is accepting connections.
+
+## Check types
+
+Pitchfork supports five ready check strategies. You can set them in `pitchfork.toml` or override them from the CLI.
+
+| Check | Config key | CLI flag | Ready when |
+|-------|-----------|----------|------------|
+| Delay | `ready_delay` | `--delay` | Daemon runs for N seconds without crashing |
+| Output | `ready_output` | `--output` | Pattern matches stdout/stderr |
+| HTTP | `ready_http` | `--http` | Endpoint returns a 2xx status |
+| Port | `ready_port` | `--port` | TCP connection to port succeeds |
+| Command | `ready_cmd` | `--cmd` | Shell command exits with code 0 |
+
+If you configure multiple checks, the first one to succeed marks the daemon as ready.
+
+<Note>
+  If the daemon exits with a non-zero code before any check passes, `pitchfork start` exits with that same code.
+</Note>
+
+## Delay check
+
+Wait a fixed number of seconds after starting. If the daemon is still running at that point, it is considered ready. This is the default check, with a 3-second delay.
+
+<CodeGroup>
+
+```toml pitchfork.toml
+[daemons.myapp]
+run = "node server.js"
+ready_delay = 5  # wait 5 seconds (default: 3)
+```
+
+```bash CLI
+pitchfork start myapp --delay 5
+pitchfork run myapp --delay 5 -- node server.js
+```
+
+</CodeGroup>
+
+**Best for:** Simple services where a short wait is enough to confirm the process didn't immediately crash.
+
+## Output check
+
+Wait until a specific pattern appears in the daemon's stdout or stderr. The pattern is a regular expression.
+
+<CodeGroup>
+
+```toml pitchfork.toml
+[daemons.database]
+run = "postgres -D /var/lib/pgsql/data"
+ready_output = "database system is ready to accept connections"
+
+[daemons.webserver]
+run = "python -m http.server 8080"
+ready_output = "Serving HTTP on"
+```
+
+```bash CLI
+pitchfork start database --output "ready to accept connections"
+pitchfork run myapp --output "Server listening" -- node server.js
+```
+
+</CodeGroup>
+
+**Best for:** Services that print a specific message when they finish starting up.
+
+## HTTP check
+
+Wait until an HTTP endpoint returns a 2xx status code. The check polls every 500ms with a 5-second timeout per request.
+
+<CodeGroup>
+
+```toml pitchfork.toml
+[daemons.api]
+run = "python -m uvicorn main:app"
+ready_http = "http://localhost:8000/health"
+
+[daemons.webserver]
+run = "node server.js"
+ready_http = "http://localhost:3000/ready"
+```
+
+```bash CLI
+pitchfork start api --http http://localhost:8000/health
+pitchfork run myapp --http http://localhost:8080/health -- node server.js
+```
+
+</CodeGroup>
+
+**Best for:** Web services with a dedicated health or readiness endpoint.
+
+## Port check
+
+Wait until the daemon is listening on a specific TCP port. The check polls every 500ms by attempting a connection to `127.0.0.1:<port>`.
+
+<CodeGroup>
+
+```toml pitchfork.toml
+[daemons.api]
+run = "node server.js"
+ready_port = 3000
+
+[daemons.database]
+run = "postgres -D /var/lib/pgsql/data"
+ready_port = 5432
+```
+
+```bash CLI
+pitchfork start api --port 3000
+pitchfork run myapp --port 8080 -- node server.js
+```
+
+</CodeGroup>
+
+**Best for:** Services that bind to a known port but don't expose a health endpoint.
+
+## Command check
+
+Wait until a shell command exits with code 0. The check polls every 500ms.
+
+<CodeGroup>
+
+```toml pitchfork.toml
+[daemons.database]
+run = "postgres -D /var/lib/pgsql/data"
+ready_cmd = "pg_isready -h localhost"
+
+[daemons.api]
+run = "node server.js"
+ready_cmd = "curl -sf http://localhost:3000/health"
+```
+
+```bash CLI
+pitchfork start database --cmd "pg_isready -h localhost"
+pitchfork run myapp --cmd "curl -sf http://localhost:3000/health" -- node server.js
+```
+
+</CodeGroup>
+
+**Best for:** Services that need custom readiness logic, or where you already have a CLI tool for checking readiness (like `pg_isready` for PostgreSQL or `redis-cli ping` for Redis).
+
+## Common patterns
+
+<AccordionGroup>
+  <Accordion title="PostgreSQL">
+    Use the output check to wait for PostgreSQL's startup message, or use `pg_isready` for a more robust check:
+
+    ```toml
+    # Output check — watches for the startup log line
+    [daemons.postgres]
+    run = "postgres -D /var/lib/pgsql/data"
+    ready_output = "database system is ready to accept connections"
+    ```
+
+    ```toml
+    # Command check — uses pg_isready utility
+    [daemons.postgres]
+    run = "postgres -D /var/lib/pgsql/data"
+    ready_cmd = "pg_isready -h localhost"
+    ```
+  </Accordion>
+  <Accordion title="Redis">
+    ```toml
+    # Output check
+    [daemons.redis]
+    run = "redis-server"
+    ready_output = "Ready to accept connections"
+    ```
+
+    ```toml
+    # Command check
+    [daemons.redis]
+    run = "redis-server"
+    ready_cmd = "redis-cli ping"
+    ```
+  </Accordion>
+  <Accordion title="Node.js">
+    ```toml
+    [daemons.api]
+    run = "npm run start"
+    ready_http = "http://localhost:3000/health"
+    ```
+  </Accordion>
+  <Accordion title="Python FastAPI">
+    ```toml
+    [daemons.api]
+    run = "uvicorn main:app"
+    ready_http = "http://localhost:8000/health"
+    ```
+  </Accordion>
+  <Accordion title="File-based readiness">
+    For scripts that signal readiness by creating a file:
+
+    ```toml
+    [daemons.worker]
+    run = "./start-worker.sh"
+    ready_cmd = "test -f /tmp/worker.ready"
+    ```
+  </Accordion>
+</AccordionGroup>

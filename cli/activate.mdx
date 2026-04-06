@@ -1,0 +1,73 @@
+---
+title: "pitchfork activate"
+description: "Generate shell hook code that enables automatic daemon management when you change directories."
+---
+
+## Synopsis
+
+```bash
+pitchfork activate <shell>
+```
+
+## Description
+
+Generates shell integration code for your shell. When loaded, the hook runs `pitchfork cd` every time you change directories. This enables the `auto = ["start", "stop"]` feature in `pitchfork.toml`: daemons are started automatically when you enter a project directory and stopped when you leave.
+
+Supported shells: `bash`, `zsh`, `fish`.
+
+The generated code must be evaluated in your shell startup file — it is not a standalone script.
+
+## Arguments
+
+<ParamField path="shell" type="string" required>
+  The shell to generate activation code for. Must be one of: `bash`, `zsh`, `fish`.
+</ParamField>
+
+## Setup
+
+<Tabs>
+  <Tab title="bash">
+    Add to `~/.bashrc`:
+
+    ```bash
+    eval "$(pitchfork activate bash)"
+    ```
+  </Tab>
+  <Tab title="zsh">
+    Add to `~/.zshrc`:
+
+    ```bash
+    eval "$(pitchfork activate zsh)"
+    ```
+  </Tab>
+  <Tab title="fish">
+    Add to `~/.config/fish/config.fish`:
+
+    ```fish
+    pitchfork activate fish | source
+    ```
+  </Tab>
+</Tabs>
+
+## Examples
+
+```bash
+# Print the bash activation code (inspect before adding to your shell config)
+pitchfork activate bash
+
+# Print the zsh activation code
+pitchfork activate zsh
+
+# Print the fish activation code
+pitchfork activate fish
+```
+
+## Notes
+
+<Note>
+  Without the shell hook, pitchfork's `auto = ["start", "stop"]` feature in `pitchfork.toml` will not work. The hook must be loaded in your shell for directory-based automatic daemon management.
+</Note>
+
+<Tip>
+  After adding the activation line to your shell config, restart your shell or source the config file to activate it immediately.
+</Tip>
